@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Rust a fondo",
-  "short_name": "Rust",
+  "name": "Aprende Rust",
+  "short_name": "Aprende Rust",
   "description": "Curso de Rust en español, desde cero hasta nivel avanzado",
   "lang": "es",
   "start_url": "./",

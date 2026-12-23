@@ -1,4 +1,4 @@
-// Arma las versiones sin conexión: dist/rust-a-fondo.html (un solo archivo), dist/practica.zip (retos con cargo)
+// Arma las versiones sin conexión: dist/aprende-rust.html (un solo archivo), dist/practica.zip (retos con cargo)
 // y dist/app/ (la app instalable en el celular, que el Dockerfile publica).
 import { readFileSync as leer, writeFileSync as escribir, mkdirSync, rmSync, readdirSync, cpSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -28,7 +28,7 @@ assert(!js.includes("</script"));
 html = html.replace(enlace[0], () => `<style>\n${css}\n</style>`)
   .replace('<script type="module" src="app.js"></script>', () => `<script>self.CURSO = ${JSON.stringify(curso).replace(/</g, "\\u003c")}</script>\n<script type="module">\n${js}</script>`);
 assert(!/(src|href)="(?!#|https:|\$|data:)[^"]*\.(js|css|md)"/.test(html));
-escribir("dist/rust-a-fondo.html", html);
+escribir("dist/aprende-rust.html", html);
 
 // La app: el mismo archivo, con ícono propio y un service worker que lo guarda en el celular.
 cpSync("web/pwa", "dist/app", { recursive: true });
