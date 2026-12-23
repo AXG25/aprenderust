@@ -8,6 +8,7 @@ addEventListener("install", e => {
 addEventListener("activate", e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== GUARDADO).map(k => caches.delete(k)))).then(() => clients.claim())));
 addEventListener("fetch", e => {
+  if (e.request.url.endsWith(".mp4")) return; // el video no se guarda, y Safari lo pide por partes directo al servidor
   if (e.request.method === "GET" && new URL(e.request.url).origin === location.origin)
     e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r ?? fetch(e.request)));
 });

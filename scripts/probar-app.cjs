@@ -19,6 +19,10 @@ const CURSO = __dirname + "/../curso/", LECCIONES = readdirSync(CURSO).flatMap(f
     await p.waitForFunction(async () => navigator.serviceWorker.controller && (await (await caches.open((await caches.keys())[0])).keys()).length === 6, null, { timeout: 30000 });
     // Claro aunque el celular esté en oscuro; el botón lo cambia y se recuerda al reabrir.
     assert.equal(await fondo(p), CLARO); await p.click("#tema"); assert.equal(await fondo(p), OSCURO);
+    // El video no se baja hasta que lo piden, corre y se detiene al cerrar.
+    const peli = f => p.$eval("#video video", f); assert.equal(await peli(v => v.networkState), 1); // NETWORK_IDLE
+    await p.click("#ver-video"); await p.waitForFunction(() => document.querySelector("#video video").currentTime > .5); assert(!await p.locator("#video p").isVisible());
+    await p.screenshot({ path: __dirname + "/../dist/video.png" }); await p.click("#video form button"); await p.waitForFunction(() => document.querySelector("#video video").paused, null, { timeout: 1000 });
     const cdp = await ctx.newCDPSession(p);
     assert.deepEqual((await cdp.send("Page.getAppManifest")).errors, []);
     const pegas = (await cdp.send("Page.getInstallabilityErrors")).installabilityErrors.map(e => e.errorId).filter(e => e !== "in-incognito");
@@ -32,6 +36,7 @@ const CURSO = __dirname + "/../curso/", LECCIONES = readdirSync(CURSO).flatMap(f
     ctx = await abrir(local ? {} : { proxy: { server: "http://127.0.0.1:9" } }); p = vigilar(await ctx.newPage());
     await p.goto(url); await p.waitForSelector(".modulos a");
     assert.equal(await p.evaluate(() => fetch("no-existe?" + Math.random()).then(() => "con red", () => "sin red")), "sin red");
+    await p.click("#ver-video"); await p.locator("#video p").waitFor(); await p.click("#video form button"); // sin red, avisa
     assert.equal(await fondo(p), OSCURO); assert.equal(await p.getAttribute("#tema", "aria-pressed"), "true"); await p.click("#tema"); assert.equal(await fondo(p), CLARO);
     const ids = await p.$$eval(".modulos a", a => a.map(x => x.getAttribute("href").slice(1))); assert.equal(ids.length, LECCIONES);
     for (const id of ids) {

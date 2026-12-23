@@ -8,7 +8,7 @@ Se instala en el celular y funciona sin internet: https://aprenderust.axg25.com
 | Carpeta | Qué tiene |
 |---|---|
 | `curso/` | Las lecciones, un archivo por módulo |
-| `web/` | La página: `index.html`, `app.js` y `parser.js`, que lee las lecciones |
+| `web/` | La página: `index.html`, `app.js` y `parser.js`, que lee las lecciones. También el video de presentación |
 | `web/pwa/` | Lo que la hace instalable y sin conexión: service worker, manifiesto e íconos |
 | `scripts/` | Armar y probar |
 | `crates/` | Proyecto de cargo para los ejemplos que usan librerías |

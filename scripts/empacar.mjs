@@ -28,10 +28,10 @@ assert(!js.includes("</script"));
 html = html.replace(enlace[0], () => `<style>\n${css}\n</style>`)
   .replace('<script type="module" src="app.js"></script>', () => `<script>self.CURSO = ${JSON.stringify(curso).replace(/</g, "\\u003c")}</script>\n<script type="module">\n${js}</script>`);
 assert(!/(src|href)="(?!#|https:|\$|data:)[^"]*\.(js|css|md)"/.test(html));
-escribir("dist/aprende-rust.html", html);
+escribir("dist/aprende-rust.html", html.replace('src="video.mp4" poster="video.jpg"', 'src="https://aprenderust.axg25.com/video.mp4"')); // el archivo suelto no trae el video
 
 // La app: el mismo archivo, con ícono propio y un service worker que lo guarda en el celular.
-cpSync("web/pwa", "dist/app", { recursive: true });
+cpSync("web/pwa", "dist/app", { recursive: true }); for (const f of ["video.mp4", "video.jpg"]) cpSync("web/" + f, "dist/app/" + f);
 const app = html.replace("<head>", () => `<head>
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
@@ -46,7 +46,7 @@ const suma = createHash("sha256"); for (const f of readdirSync("dist/app").sort(
 escribir("dist/app/sw.js", leer("web/pwa/sw.js", "utf8").replace("VERSION", () => suma.digest("hex").slice(0, 12)));
 
 // Los mismos archivos sueltos, para el artifact de claude.ai.
-mkdirSync("dist/artifact"); for (const f of ["index.html", "app.js", "parser.js"]) cpSync("web/" + f, "dist/artifact/" + f);
+mkdirSync("dist/artifact"); for (const f of ["index.html", "app.js", "parser.js", "video.mp4", "video.jpg"]) cpSync("web/" + f, "dist/artifact/" + f);
 cpSync("curso", "dist/artifact/curso", { recursive: true });
 
 const retos = [], rotos = [];

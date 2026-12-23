@@ -137,6 +137,12 @@ async function conectar() {
 }
 const escribiendo = () => /TEXTAREA|INPUT/.test(document.activeElement?.tagName) || vistaActiva === "repaso" || charla.length > 0;
 
+/* ---------- Video ---------- */
+const cine = $("#video"), peli = $("#video video");
+$("#ver-video").onclick = () => { if (peli.error) peli.load(); $("#video p").hidden = true; cine.showModal(); peli.play().catch(() => {}); };
+cine.onclose = () => peli.pause();
+peli.onerror = () => { $("#video p").hidden = false; };
+
 /* ---------- Curso ---------- */
 let mods = [], lecs = [];
 const ejs = l => l.bloques.filter(b => b.t === "ej");

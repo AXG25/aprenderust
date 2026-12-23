@@ -54,6 +54,10 @@ claude-header a[aria-current]{background:var(--sol);color:#111;border-color:var(
 .portada div{position:relative;max-width:1240px;margin:auto;padding:clamp(24px,4vw,52px) max(4vw,16px)}
 .portada h1{font-size:clamp(50px,11vw,108px);line-height:.95;max-width:5.6em}
 .portada p{max-width:36ch;font-size:19px;line-height:1.45;margin:16px 0 20px}
+.portada .acc{margin:0}
+#video{padding:12px;border:3px solid var(--l);background:var(--panel);color:var(--ink);box-shadow:6px 6px 0 var(--s)}#video::backdrop{background:#111c}
+#video video{display:block;aspect-ratio:9/16;height:min(100dvh - 140px,(100vw - 60px)*16/9);background:#8fe3ff}
+#video p{max-width:32ch;margin:12px 0 0}#video form{margin-top:12px}
 .nivel{position:relative;background:var(--f);color:var(--ink);padding:40px max(4vw,16px) 100px}
 .nivel>*{max-width:1240px;margin-inline:auto}
 .ola{position:absolute;left:0;bottom:100%;width:100%;max-width:none!important;height:34px;margin-bottom:-2px;display:block;overflow:visible}
@@ -184,12 +188,17 @@ details{margin-top:16px;border-top:3px solid var(--l)}summary{cursor:pointer;fon
     <div>
       <h1 id="t-mapa" tabindex="-1">Aprende Rust</h1>
       <p id="resumen">Aprende a programar en Rust bajando paso a paso: de tu primer programa hasta async, unsafe y macros.</p>
-      <a class="boton fuerte" id="continuar" href="#hola-mundo">Empezar desde cero</a>
+      <span class="acc"><a class="boton fuerte" id="continuar" href="#hola-mundo">Empezar desde cero</a><button type="button" id="ver-video">Ver el video</button></span>
     </div>
   </div>
   <div id="niveles"><p class="cuerpo" id="cargando" role="status">Cargando el curso…</p></div>
 </section>
 <div id="vista" hidden></div>
+<dialog id="video" aria-label="Video de presentación del curso">
+  <video src="video.mp4" poster="video.jpg" preload="none" controls playsinline></video>
+  <p role="status" hidden>No pude cargar el video. Revisa tu conexión y vuelve a abrirlo.</p>
+  <form method="dialog"><button>Cerrar</button></form>
+</dialog>
 </main>
 <noscript><p class="cuerpo">Este curso necesita JavaScript para mostrar las lecciones.</p></noscript>
 <script type="module" src="app.js"></script>
