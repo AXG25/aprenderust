@@ -1,0 +1,44 @@
+// Prueba la app como en un celular: la abre con internet, la cierra del todo y la reabre sin red.
+//   node scripts/probar-app.cjs            prueba dist/app en este computador
+//   node scripts/probar-app.cjs https://…  prueba la que está publicada
+const { chromium, devices } = require("playwright"), assert = require("node:assert/strict"), { spawn } = require("node:child_process"), { mkdtempSync, rmSync } = require("node:fs"), { tmpdir } = require("node:os");
+(async () => {
+  const url = process.argv[2] ?? "http://127.0.0.1:8793/", local = !process.argv[2], perfil = mkdtempSync(tmpdir() + "/rust-app-");
+  const servidor = local && spawn("python3", ["-m", "http.server", "8793", "-d", __dirname + "/../dist/app"], { stdio: "ignore" });
+  if (local) await new Promise(r => setTimeout(r, 800));
+  const { huecoBien, salidaBien } = await import("../web/parser.js");
+  assert(huecoBien("“hola”", '"hola"') && salidaBien("[“a”, ‘b’]", `["a", 'b']`) && !huecoBien("ola", '"hola"'));
+  const abrir = o => chromium.launchPersistentContext(perfil, { ...devices["Pixel 7"], viewport: { width: 360, height: 740 }, ...o });
+  const errores = [], vigilar = p => { p.on("pageerror", e => errores.push(e.message)); return p; };
+  let ctx;
+  try {
+    ctx = await abrir(); let p = vigilar(await ctx.newPage());
+    await p.goto(url); await p.waitForSelector(".modulos a");
+    await p.waitForFunction(async () => navigator.serviceWorker.controller && (await (await caches.open((await caches.keys())[0])).keys()).length === 6, null, { timeout: 30000 });
+    const cdp = await ctx.newCDPSession(p);
+    assert.deepEqual((await cdp.send("Page.getAppManifest")).errors, []);
+    const pegas = (await cdp.send("Page.getInstallabilityErrors")).installabilityErrors.map(e => e.errorId).filter(e => e !== "in-incognito");
+    assert.deepEqual(pegas, []);
+    await p.goto(url + "#condiciones"); await p.locator(".ej textarea").fill("a medias"); // respuesta sin terminar
+    await p.goto(url + "#ciclos"); await p.locator("textarea.cod").fill("// mi código"); await p.waitForTimeout(3000); // Chromium tarda un momento en pasar a disco lo que guarda el service worker
+    assert(!await p.locator(".teclado").isVisible()); assert.match(await p.locator(".ej:has(.cod)").innerText(), /Sin internet no se puede ejecutar/);
+    await ctx.close();
+
+    servidor && servidor.kill(); // sin red de verdad: servidor apagado, o un proxy que no existe
+    ctx = await abrir(local ? {} : { proxy: { server: "http://127.0.0.1:9" } }); p = vigilar(await ctx.newPage());
+    await p.goto(url); await p.waitForSelector(".modulos a");
+    assert.equal(await p.evaluate(() => fetch("no-existe?" + Math.random()).then(() => "con red", () => "sin red")), "sin red");
+    const ids = await p.$$eval(".modulos a", a => a.map(x => x.getAttribute("href").slice(1))); assert.equal(ids.length, 73);
+    for (const id of ids) {
+      await p.evaluate(h => { location.hash = h; }, id);
+      await p.waitForFunction(h => document.querySelector("#vista .pie") && document.querySelector(`#vista [id^="${h}-"]`), id);
+      assert(!await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), "se sale de la pantalla: " + id);
+    }
+    await p.goto(url + "#ciclos"); assert.equal(await p.locator("textarea.cod").inputValue(), "// mi código");
+    await p.goto(url + "#condiciones"); assert.equal(await p.locator(".ej textarea").inputValue(), "a medias");
+    await p.locator(".ej textarea").fill("ambos"); await p.locator(".ej:has(textarea) .fuerte").click(); assert.match(await p.locator(".ej:has(textarea) .res").innerText(), /Correcto/);
+    await p.goto(url); await p.waitForSelector(".modulos a"); await p.screenshot({ path: __dirname + "/../dist/celular" + (local ? "" : "-vivo") + ".png" });
+    assert.deepEqual(errores, []);
+    console.log("Instalable. Cerrada y reabierta sin red: 73 lecciones, código y respuestas conservados, 0 errores.");
+  } finally { await ctx?.close(); servidor && servidor.kill(); rmSync(perfil, { recursive: true, force: true }); }
+})().catch(e => { console.error(e); process.exit(1); });
