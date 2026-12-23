@@ -38,13 +38,17 @@ const app = html.replace("<head>", () => `<head>
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="icono-apple.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#08202f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#15122e" media="(prefers-color-scheme: dark)">
 <script>self.APP = true; navigator.storage?.persist?.(); navigator.serviceWorker?.register("sw.js");</script>`);
 assert(app.includes("self.APP"));
 escribir("dist/app/index.html", app);
 // La versión sale del contenido: si algo cambia, el celular baja todo de nuevo; si no, no baja nada.
 const suma = createHash("sha256"); for (const f of readdirSync("dist/app").sort()) suma.update(leer("dist/app/" + f));
 escribir("dist/app/sw.js", leer("web/pwa/sw.js", "utf8").replace("VERSION", () => suma.digest("hex").slice(0, 12)));
+
+// Los mismos archivos sueltos, para el artifact de claude.ai.
+mkdirSync("dist/artifact"); for (const f of ["index.html", "app.js", "parser.js"]) cpSync("web/" + f, "dist/artifact/" + f);
+cpSync("curso", "dist/artifact/curso", { recursive: true });
 
 const retos = [];
 for (const t of Object.values(curso)) for (const l of leerModulo(t).lecciones) {

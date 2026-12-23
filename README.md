@@ -17,7 +17,7 @@ Se instala en el celular y funciona sin internet: https://aprenderust.axg25.com
 
 ```sh
 node scripts/probar.mjs       # compila y corre todo el código del curso (necesita Rust)
-node scripts/empacar.mjs      # arma dist/: la app, el curso en un solo HTML y practica.zip
+node scripts/empacar.mjs      # arma dist/: la app, el curso en un solo HTML, practica.zip y la copia para el artifact
 node scripts/probar-app.cjs   # la prueba como en un celular y sin red (necesita Playwright)
 ```
 

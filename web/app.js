@@ -5,13 +5,14 @@ const ARCHIVOS = ["01-primeros-pasos", "02-control", "03-ownership", "04-modelar
   "13-macros", "14-tipos", "15-rendimiento", "16-proyectos-finales"];
 const LOCAL = self.CURSO; // versión descargada (empacar.mjs): trae los textos dentro del HTML
 const NIVELES = [
-  ["La orilla", "Nivel 1: fundamentos. No necesitas haber programado antes.", ""],
+  ["La orilla", "Nivel 1: fundamentos. No necesitas haber programado antes.",
+    `<svg viewBox="0 0 230 150" aria-hidden="true"><g stroke="#111" stroke-width="5" stroke-linejoin="round"><path fill="#ff6b3d" d="M62 122 78 44h74l16 78Z"/><path fill="#fff" d="M73 68h84l5 24H68Z"/><path fill="none" stroke-width="7" d="M80 44c4-34 66-34 70 0"/><path fill="#6ea4ff" d="M186 124V72h-10V44c0-16 30-16 30 0v28h-10v52Z"/><path fill="#ff9fc8" d="M34 30l7 15 16 2-12 11 3 17-14-8-14 8 3-17L11 47l16-2Z"/></g><path stroke="#111" stroke-width="5" stroke-linecap="round" d="M20 124h192"/></svg>`],
   ["El arrecife", "Nivel 2: construir. Modelas datos, manejas errores y escribes código que se reutiliza.",
-    `<svg viewBox="0 0 230 130" aria-hidden="true"><g fill="none" stroke-linecap="round"><path stroke="#ff9a7d" stroke-width="13" d="M60 128V78M60 100C40 96 32 82 34 60M60 88C80 82 88 66 84 44M34 78C22 74 16 64 18 52M84 64c12-4 18-12 18-24"/><path stroke="#f4cf8a" stroke-width="11" d="M160 128V70M160 104c-16-4-24-16-22-34M160 92c18-4 26-18 24-40M184 74c12-2 18-10 18-22"/></g><path fill="#ffe3a6" d="M108 22c14-14 36-14 48 0-12 14-34 14-48 0l-14-12v24Z"/><circle cx="142" cy="18" r="3" fill="#0d2a38"/></svg>`],
+    `<svg viewBox="0 0 230 140" aria-hidden="true"><g fill="none" stroke-linecap="round"><g stroke="#111" stroke-width="23"><path d="M60 128V78M60 100C40 96 32 82 34 60M60 88C80 82 88 66 84 44"/><path d="M160 128V70M160 104c-16-4-24-16-22-34M160 92c18-4 26-18 24-40"/></g><path stroke="#ff6b3d" stroke-width="13" d="M60 128V78M60 100C40 96 32 82 34 60M60 88C80 82 88 66 84 44"/><path stroke="#ff9fc8" stroke-width="13" d="M160 128V70M160 104c-16-4-24-16-22-34M160 92c18-4 26-18 24-40"/></g><path fill="#ffcf33" stroke="#111" stroke-width="5" stroke-linejoin="round" d="M106 22c16-18 42-18 56 2-14 20-40 20-56 2L88 12v28Z"/><circle cx="146" cy="20" r="4" fill="#111"/></svg>`],
   ["Mar abierto", "Nivel 3: oficio. Proyectos reales, memoria compartida y varios hilos a la vez.",
-    `<svg viewBox="0 0 230 120" aria-hidden="true"><path fill="#5fa5cf" d="M8 72C14 34 60 18 104 26c38 6 60 26 84 22 10-2 14-14 10-30 12 4 18 12 18 20 6-6 10-8 14-8 0 20-14 36-32 44-22 28-70 40-116 34C36 104 6 96 8 72Z"/><path fill="#d3e9f5" d="M9 76c20 14 60 20 98 12-10 12-20 20-26 20C36 104 10 98 9 76Z"/><circle cx="46" cy="62" r="4" fill="#062b48"/><path fill="none" stroke="#a9d6ee" stroke-width="5" stroke-linecap="round" d="M70 14c0-8-6-12-14-12M72 14c0-8 6-12 14-12"/></svg>`],
+    `<svg viewBox="-4 -8 238 126" aria-hidden="true"><g stroke="#111" stroke-width="5" stroke-linejoin="round"><path fill="#fff" d="M8 72C14 34 60 18 104 26c38 6 60 26 84 22 10-2 14-14 10-30 12 4 18 12 18 20 6-6 10-8 14-8 0 20-14 36-32 44-22 28-70 40-116 34C36 104 6 96 8 72Z"/><path fill="#ff9fc8" d="M9 76c20 14 60 20 98 12-10 12-20 20-26 20C36 104 10 98 9 76Z"/></g><circle cx="46" cy="58" r="6" fill="#111"/><path fill="none" stroke="#111" stroke-width="6" stroke-linecap="round" d="M70 14c0-10-6-14-14-14M74 14c0-10 6-14 14-14"/></svg>`],
   ["El abyssmo", "Nivel 4: avanzado. Lo que pasa por dentro, y cómo construirlo tú.",
-    `<svg viewBox="0 0 230 140" aria-hidden="true"><defs><radialGradient id="luz"><stop stop-color="#fff3bf"/><stop offset=".25" stop-color="#ffe08a" stop-opacity=".7"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient></defs><path fill="none" stroke="#4a6f9c" stroke-width="5" d="M118 52C108 12 60 8 40 40"/><circle cx="40" cy="46" r="38" fill="url(#luz)"/><circle cx="40" cy="46" r="8" fill="#fff3bf"/><path fill="#35557f" d="M64 92c4-34 40-50 78-42 24 6 38 20 48 32l32-22c-6 22-6 40 0 58l-32-18c-14 20-40 34-72 32-30-2-50-14-54-40Z"/><path fill="#0a1f3a" d="M64 92c20-4 40 0 56 12-14 10-32 14-48 10-4-6-8-14-8-22Z"/><path fill="#e6f1ff" d="m72 92 5 11 5-11 5 12 5-11 5 12 5-9ZM78 113l4-9 5 10 5-9 5 8Z"/><circle cx="124" cy="76" r="9" fill="#e6f1ff"/><circle cx="121" cy="77" r="4" fill="#061a33"/></svg>`],
+    `<svg viewBox="0 0 234 140" aria-hidden="true"><path fill="none" stroke="#f6f2ff" stroke-width="6" d="M118 52C108 12 60 8 40 40"/><g stroke="#f6f2ff" stroke-width="5" stroke-linejoin="round"><path fill="#ffcf33" stroke="#111" d="m40 14 7 15 16-6-6 16 15 7-15 7 6 16-16-6-7 15-7-15-16 6 6-16-15-7 15-7-6-16 16 6Z"/><path fill="#ff5fa2" d="M64 92c4-34 40-50 78-42 24 6 38 20 48 32l36-24c-6 24-6 42 0 62l-36-20c-14 20-40 34-72 32-30-2-50-14-54-40Z"/></g><path fill="#1d1147" d="M66 92c20-4 40 0 56 12-14 10-32 14-46 10-6-6-10-14-10-22Z"/><path fill="#fff" d="m72 92 5 12 5-12 5 13 5-12 5 13 5-10ZM78 114l4-10 5 11 5-10 5 9Z"/><circle cx="126" cy="76" r="11" fill="#fff" stroke="#111" stroke-width="4"/><circle cx="123" cy="77" r="4.5" fill="#111"/></svg>`],
 ];
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
@@ -145,7 +146,7 @@ function pintarMapa() {
   $("#continuar").href = "#" + (sig ?? lecs[0]).id;
   $("#niveles").innerHTML = NIVELES.map(([nombre, desc, dibujo], k) => {
     const suyos = mods.filter(m => m.nivel === k + 1);
-    return `<section class="nivel n${k + 1}">${k ? `<svg class="ola" viewBox="0 0 1200 32" preserveAspectRatio="none" aria-hidden="true"><path style="fill:var(--n${k + 1})" d="M0 32V14C100-4 200-4 300 14s200 18 300 0 200-18 300 0 200 18 300 0v18Z"/></svg>` : ""}
+    return `<section class="nivel n${k + 1}">${k ? `<svg class="ola" viewBox="0 0 1200 32" preserveAspectRatio="none" aria-hidden="true"><path style="fill:var(--f)" d="M0 34V16C50-4 100-4 150 16s100 20 150 0 100-20 150 0 100 20 150 0 100-20 150 0 100 20 150 0 100-20 150 0 100 20 150 0v18Z"/><path fill="none" stroke="#111" stroke-width="3" vector-effect="non-scaling-stroke" d="M0 16C50-4 100-4 150 16s100 20 150 0 100-20 150 0 100 20 150 0 100-20 150 0 100 20 150 0 100-20 150 0 100 20 150 0"/></svg>` : ""}
       <header><div><h2>${nombre}</h2><p>${desc}</p></div>${dibujo}</header>
       <div class="modulos">${suyos.map(m => `<div><h3>${esc(m.titulo)}</h3><p>${esc(m.desc)}</p><ul>${m.lecciones.map(l =>
         `<li><a href="#${l.id}" ${l === sig ? 'class="sigue"' : ""}>${l === sig ? '<svg aria-hidden="true"><use href="#cangrejo"/></svg>' : punto(l)}<span>${enLinea(l.titulo)}</span><small>${l.min} min</small></a></li>`).join("")}</ul></div>`).join("")}</div></section>`;
@@ -277,46 +278,37 @@ async function preguntar(mensajes, destino, boton) {
 
 const textoDe = l => l.bloques.map(b => b.t === "md" ? b.texto : b.t === "codigo" ? "```rust\n" + b.src + "\n```" : "").join("\n");
 
-/* La app no trae una IA adentro: cada quien lleva su duda, con la lección y su código, a la que ya usa. */
+/* Cada quien lleva su duda, con la lección y su código, a la IA que ya usa. En el artifact, además, Claude responde ahí mismo. */
 const IAS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"]];
-function tutorPropio(l) {
+function tutor(l) {
   const el = document.createElement("section");
   el.className = "tutor";
-  el.innerHTML = `<h2>¿Algo no quedó claro?</h2><form><label for="${l.id}-duda">Escribe tu duda y llévala a la IA que uses</label><textarea id="${l.id}-duda" rows="2"></textarea><div class="acc"><button class="fuerte">Copiar duda y lección</button></div></form><div class="llevar" role="status"></div>`;
-  const ta = el.querySelector("textarea"), sal = el.querySelector(".llevar");
+  el.innerHTML = `<h2>¿Algo no quedó claro?</h2><div class="hilo"></div><form><label for="${l.id}-duda">Escribe tu duda y llévala a la IA que uses</label><textarea id="${l.id}-duda" rows="2"></textarea><div class="acc"><button class="fuerte">Copiar duda y lección</button><button type="button" class="aqui" hidden>Preguntar aquí a Claude</button></div></form><div class="llevar" role="status"></div>`;
+  const ta = el.querySelector("textarea"), hilo = el.querySelector(".hilo"), sal = el.querySelector(".llevar"), aqui = el.querySelector(".aqui");
+  const pedir = q => {
+    const reto = l.bloques.find(b => b.tipo === "reto"), mio = Object.values(S[l.id]?.cod ?? {})[0];
+    return `${GUIA}\n\nLa lección «${l.titulo}» dice:\n${textoDe(l)}` + (reto && mio ? `\n\nEl reto de la lección: ${reto.enunciado}\nMi código hasta ahora:\n\`\`\`rust\n${mio}\n\`\`\`` : "") + `\n\nMi pregunta: ${q}`;
+  };
   el.querySelector("form").onsubmit = async e => {
     e.preventDefault();
     const q = ta.value.trim(); if (!q) return ta.focus();
-    const reto = l.bloques.find(b => b.tipo === "reto"), mio = Object.values(S[l.id]?.cod ?? {})[0];
-    const pedido = `${GUIA}\n\nLa lección «${l.titulo}» dice:\n${textoDe(l)}` + (reto && mio ? `\n\nEl reto de la lección: ${reto.enunciado}\nMi código hasta ahora:\n\`\`\`rust\n${mio}\n\`\`\`` : "") + `\n\nMi pregunta: ${q}`;
+    const pedido = pedir(q);
     let copiado = true; try { await navigator.clipboard.writeText(pedido); } catch { copiado = false; }
     sal.innerHTML = `<p>${copiado ? "<b>Copiado.</b> Abre tu IA y pégalo:" : "No pude copiarlo solo. Mantén presionado el texto, cópialo y pégalo en tu IA:"}</p>${copiado ? "" : '<textarea rows="5" readonly aria-label="Texto para tu IA"></textarea>'}<div class="acc">${IAS.map(([n, u]) => `<a class="boton" href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join("")}${navigator.share ? '<button type="button">Otra app</button>' : ""}</div><p class="menor">Usas tu propia cuenta y necesitas internet. La IA puede equivocarse: confírmalo en el Playground.</p>`;
     if (!copiado) sal.querySelector("textarea").value = pedido;
     const otra = sal.querySelector("button"); if (otra) otra.onclick = () => navigator.share({ text: pedido }).catch(() => {}); // cancelar no es un error
   };
-  return el;
-}
-
-function tutor(l) {
-  if (LOCAL) return tutorPropio(l);
-  const el = document.createElement("section");
-  el.className = "tutor"; el.hidden = true;
-  el.innerHTML = `<h2>¿Algo no quedó claro?</h2><div class="hilo"></div><form><label for="${l.id}-duda">Pregúntale a Claude sobre esta lección</label><textarea id="${l.id}-duda" rows="2"></textarea><div class="acc"><button class="fuerte">Preguntar</button></div><p class="menor">Usa tu cuenta de Claude. Puede equivocarse: confírmalo en el Playground.</p></form>`;
-  const ta = el.querySelector("textarea"), hilo = el.querySelector(".hilo");
-  const texto = textoDe(l);
-  el.querySelector("form").onsubmit = async e => {
-    e.preventDefault();
+  aqui.onclick = async () => {
     const q = ta.value.trim(); if (!q) return ta.focus();
     const yo = document.createElement("p"), r = document.createElement("div");
     yo.className = "msj yo"; yo.textContent = q; r.className = "msj"; r.setAttribute("role", "status");
     hilo.append(yo, r); ta.value = ""; borrar(ta.id);
     const previa = charla;
-    previa.push({ role: "user", content: previa.length ? q : `${GUIA}\n\nLa lección «${l.titulo}» dice:\n${texto}\n\nPregunta: ${q}` });
-    const t = await preguntar([...previa], r, e.submitter ?? el.querySelector("button"));
+    previa.push({ role: "user", content: previa.length ? q : pedir(q) });
+    const t = await preguntar([...previa], r, aqui);
     if (t) previa.push({ role: "assistant", content: t }); else { previa.pop(); ta.value = q; }
   };
-  ta.onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) el.querySelector("form").requestSubmit(); };
-  conClaude(() => el.hidden = false);
+  conClaude(() => aqui.hidden = false);
   return el;
 }
 
