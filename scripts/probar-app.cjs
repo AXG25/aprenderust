@@ -8,13 +8,16 @@ const { chromium, devices } = require("playwright"), assert = require("node:asse
   if (local) await new Promise(r => setTimeout(r, 800));
   const { huecoBien, salidaBien } = await import("../web/parser.js");
   assert(huecoBien("“hola”", '"hola"') && salidaBien("[“a”, ‘b’]", `["a", 'b']`) && !huecoBien("ola", '"hola"'));
-  const abrir = o => chromium.launchPersistentContext(perfil, { ...devices["Pixel 7"], viewport: { width: 360, height: 740 }, ...o });
+  const abrir = o => chromium.launchPersistentContext(perfil, { ...devices["Pixel 7"], viewport: { width: 360, height: 740 }, colorScheme: "dark", ...o });
   const errores = [], vigilar = p => { p.on("pageerror", e => errores.push(e.message)); return p; };
+  const fondo = p => p.evaluate(() => getComputedStyle(document.body).backgroundColor), CLARO = "rgb(255, 255, 255)", OSCURO = "rgb(21, 18, 46)";
   let ctx;
   try {
     ctx = await abrir(); let p = vigilar(await ctx.newPage());
     await p.goto(url); await p.waitForSelector(".modulos a");
     await p.waitForFunction(async () => navigator.serviceWorker.controller && (await (await caches.open((await caches.keys())[0])).keys()).length === 6, null, { timeout: 30000 });
+    // Claro aunque el celular esté en oscuro; el botón lo cambia y se recuerda al reabrir.
+    assert.equal(await fondo(p), CLARO); await p.click("#tema"); assert.equal(await fondo(p), OSCURO);
     const cdp = await ctx.newCDPSession(p);
     assert.deepEqual((await cdp.send("Page.getAppManifest")).errors, []);
     const pegas = (await cdp.send("Page.getInstallabilityErrors")).installabilityErrors.map(e => e.errorId).filter(e => e !== "in-incognito");
@@ -28,6 +31,7 @@ const { chromium, devices } = require("playwright"), assert = require("node:asse
     ctx = await abrir(local ? {} : { proxy: { server: "http://127.0.0.1:9" } }); p = vigilar(await ctx.newPage());
     await p.goto(url); await p.waitForSelector(".modulos a");
     assert.equal(await p.evaluate(() => fetch("no-existe?" + Math.random()).then(() => "con red", () => "sin red")), "sin red");
+    assert.equal(await fondo(p), OSCURO); assert.equal(await p.getAttribute("#tema", "aria-pressed"), "true"); await p.click("#tema"); assert.equal(await fondo(p), CLARO);
     const ids = await p.$$eval(".modulos a", a => a.map(x => x.getAttribute("href").slice(1))); assert.equal(ids.length, 73);
     for (const id of ids) {
       await p.evaluate(h => { location.hash = h; }, id);

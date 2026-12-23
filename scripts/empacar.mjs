@@ -37,8 +37,7 @@ const app = html.replace("<head>", () => `<head>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="icono-apple.png">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15122e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff">
 <script>self.APP = true; navigator.storage?.persist?.(); navigator.serviceWorker?.register("sw.js");</script>`);
 assert(app.includes("self.APP"));
 escribir("dist/app/index.html", app);

@@ -17,6 +17,20 @@ const NIVELES = [
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 
+/* ---------- Tema ----------
+   Claro siempre, aunque el celular esté en oscuro; el oscuro se elige con el botón y se recuerda. */
+const ponerTema = oscuro => {
+  document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+  $("#tema").setAttribute("aria-pressed", oscuro);
+  $('meta[name="theme-color"]')?.setAttribute("content", oscuro ? "#15122e" : "#ffffff");
+};
+ponerTema(document.documentElement.dataset.tema === "oscuro");
+$("#tema").onclick = () => {
+  const oscuro = document.documentElement.dataset.tema !== "oscuro";
+  ponerTema(oscuro);
+  try { localStorage.setItem("tema", oscuro ? "oscuro" : "claro"); } catch {}
+};
+
 /* ---------- Texto y código ---------- */
 const enLinea = s => {
   const cods = [];
@@ -294,7 +308,7 @@ function tutor(l) {
     const q = ta.value.trim(); if (!q) return ta.focus();
     const pedido = pedir(q);
     let copiado = true; try { await navigator.clipboard.writeText(pedido); } catch { copiado = false; }
-    sal.innerHTML = `<p>${copiado ? "<b>Copiado.</b> Abre tu IA y pégalo:" : "No pude copiarlo solo. Mantén presionado el texto, cópialo y pégalo en tu IA:"}</p>${copiado ? "" : '<textarea rows="5" readonly aria-label="Texto para tu IA"></textarea>'}<div class="acc">${IAS.map(([n, u]) => `<a class="boton" href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join("")}${navigator.share ? '<button type="button">Otra app</button>' : ""}</div><p class="menor">Usas tu propia cuenta y necesitas internet. La IA puede equivocarse: confírmalo en el Playground.</p>`;
+    sal.innerHTML = `<p>${copiado ? "<b>Copiado.</b> Abre tu IA y pégalo:" : "No pude copiarlo solo. Mantén presionado el texto, cópialo y pégalo en tu IA:"}</p>${copiado ? "" : '<textarea rows="5" readonly aria-label="Texto para tu IA"></textarea>'}<div class="acc">${IAS.map(([n, u]) => `<a class="boton" href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join("")}${LOCAL && navigator.share ? '<button type="button">Otra app</button>' : ""}</div><p class="menor">Usas tu propia cuenta y necesitas internet. La IA puede equivocarse: confírmalo en el Playground.</p>`;
     if (!copiado) sal.querySelector("textarea").value = pedido;
     const otra = sal.querySelector("button"); if (otra) otra.onclick = () => navigator.share({ text: pedido }).catch(() => {}); // cancelar no es un error
   };
