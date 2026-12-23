@@ -275,12 +275,35 @@ async function preguntar(mensajes, destino, boton) {
   } finally { boton.disabled = false; }
 }
 
+const textoDe = l => l.bloques.map(b => b.t === "md" ? b.texto : b.t === "codigo" ? "```rust\n" + b.src + "\n```" : "").join("\n");
+
+/* La app no trae una IA adentro: cada quien lleva su duda, con la lección y su código, a la que ya usa. */
+const IAS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"]];
+function tutorPropio(l) {
+  const el = document.createElement("section");
+  el.className = "tutor";
+  el.innerHTML = `<h2>¿Algo no quedó claro?</h2><form><label for="${l.id}-duda">Escribe tu duda y llévala a la IA que uses</label><textarea id="${l.id}-duda" rows="2"></textarea><div class="acc"><button class="fuerte">Copiar duda y lección</button></div></form><div class="llevar" role="status"></div>`;
+  const ta = el.querySelector("textarea"), sal = el.querySelector(".llevar");
+  el.querySelector("form").onsubmit = async e => {
+    e.preventDefault();
+    const q = ta.value.trim(); if (!q) return ta.focus();
+    const reto = l.bloques.find(b => b.tipo === "reto"), mio = Object.values(S[l.id]?.cod ?? {})[0];
+    const pedido = `${GUIA}\n\nLa lección «${l.titulo}» dice:\n${textoDe(l)}` + (reto && mio ? `\n\nEl reto de la lección: ${reto.enunciado}\nMi código hasta ahora:\n\`\`\`rust\n${mio}\n\`\`\`` : "") + `\n\nMi pregunta: ${q}`;
+    let copiado = true; try { await navigator.clipboard.writeText(pedido); } catch { copiado = false; }
+    sal.innerHTML = `<p>${copiado ? "<b>Copiado.</b> Abre tu IA y pégalo:" : "No pude copiarlo solo. Mantén presionado el texto, cópialo y pégalo en tu IA:"}</p>${copiado ? "" : '<textarea rows="5" readonly aria-label="Texto para tu IA"></textarea>'}<div class="acc">${IAS.map(([n, u]) => `<a class="boton" href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join("")}${navigator.share ? '<button type="button">Otra app</button>' : ""}</div><p class="menor">Usas tu propia cuenta y necesitas internet. La IA puede equivocarse: confírmalo en el Playground.</p>`;
+    if (!copiado) sal.querySelector("textarea").value = pedido;
+    const otra = sal.querySelector("button"); if (otra) otra.onclick = () => navigator.share({ text: pedido }).catch(() => {}); // cancelar no es un error
+  };
+  return el;
+}
+
 function tutor(l) {
+  if (LOCAL) return tutorPropio(l);
   const el = document.createElement("section");
   el.className = "tutor"; el.hidden = true;
   el.innerHTML = `<h2>¿Algo no quedó claro?</h2><div class="hilo"></div><form><label for="${l.id}-duda">Pregúntale a Claude sobre esta lección</label><textarea id="${l.id}-duda" rows="2"></textarea><div class="acc"><button class="fuerte">Preguntar</button></div><p class="menor">Usa tu cuenta de Claude. Puede equivocarse: confírmalo en el Playground.</p></form>`;
   const ta = el.querySelector("textarea"), hilo = el.querySelector(".hilo");
-  const texto = l.bloques.map(b => b.t === "md" ? b.texto : b.t === "codigo" ? "```rust\n" + b.src + "\n```" : "").join("\n");
+  const texto = textoDe(l);
   el.querySelector("form").onsubmit = async e => {
     e.preventDefault();
     const q = ta.value.trim(); if (!q) return ta.focus();

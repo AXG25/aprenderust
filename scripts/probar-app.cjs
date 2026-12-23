@@ -37,6 +37,13 @@ const { chromium, devices } = require("playwright"), assert = require("node:asse
     await p.goto(url + "#ciclos"); assert.equal(await p.locator("textarea.cod").inputValue(), "// mi código");
     await p.goto(url + "#condiciones"); assert.equal(await p.locator(".ej textarea").inputValue(), "a medias");
     await p.locator(".ej textarea").fill("ambos"); await p.locator(".ej:has(textarea) .fuerte").click(); assert.match(await p.locator(".ej:has(textarea) .res").innerText(), /Correcto/);
+    // La duda sale con la lección, el reto y el código propio, lista para pegar en cualquier IA.
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); await p.goto(url + "#ciclos");
+    await p.locator(".tutor textarea").fill("¿Por qué <b>loop</b>?"); await p.locator(".tutor .fuerte").click(); await p.waitForSelector(".llevar a");
+    const pedido = await p.evaluate(() => navigator.clipboard.readText());
+    for (const x of ["Mi pregunta: ¿Por qué <b>loop</b>?", "// mi código", "fizzbuzz", "```rust"]) assert(pedido.includes(x), "falta en lo copiado: " + x);
+    assert.deepEqual(await p.$$eval(".llevar a", a => a.map(x => x.textContent)), ["ChatGPT", "Claude", "Gemini"]);
+    assert(!await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)); await p.locator(".tutor").screenshot({ path: __dirname + "/../dist/tutor.png" });
     await p.goto(url); await p.waitForSelector(".modulos a"); await p.screenshot({ path: __dirname + "/../dist/celular" + (local ? "" : "-vivo") + ".png" });
     assert.deepEqual(errores, []);
     console.log("Instalable. Cerrada y reabierta sin red: 73 lecciones, código y respuestas conservados, 0 errores.");
