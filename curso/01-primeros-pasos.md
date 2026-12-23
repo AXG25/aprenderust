@@ -56,7 +56,7 @@ fn ⟦main⟧() {
 > `main` es el punto de entrada, `println!` lleva signo de exclamación porque es una macro y cada instrucción cierra con punto y coma.
 :::
 
-## variables | Variables y mutabilidad | 8
+## variables | Variables y mutabilidad | 14
 Una **variable** es un nombre para un dato. Se crea con `let`:
 
 ```rust
@@ -148,7 +148,46 @@ fn main() {
 > `mut` autoriza el cambio y `+=` suma y guarda en un solo paso.
 :::
 
-## tipos-basicos | Números, texto y verdadero o falso | 9
+### Tu primer reto
+Desde aquí, muchas lecciones cierran con un reto: tú escribes el código y unas pruebas revisan si funciona.
+
+- Escribe dentro de las llaves `{ }`. Donde diga `todo!()`, borra eso y pon tu código.
+- Toca «Probar en Playground» y luego el botón **Test**. Si ves `test result: ok`, lo lograste.
+- Si falla, lee el mensaje, corrige y vuelve a probar. Equivocarse varias veces es lo normal.
+
+::: reto Empiezas con 20 conchas. El mar te trae unas y tú regalas otras: actualiza `total`. Los nombres `traidas` y `regaladas` ya tienen su valor, y la última línea, `total`, es la respuesta.
+```rust inicio
+pub fn conchas(traidas: i32, regaladas: i32) -> i32 {
+    let total = 20;
+    // 1. Suma las que trajo el mar
+    // 2. Resta las que regalaste
+    total
+}
+```
+```rust solucion
+pub fn conchas(traidas: i32, regaladas: i32) -> i32 {
+    let mut total = 20;
+    total += traidas;
+    total -= regaladas;
+    total
+}
+```
+```rust pruebas
+#[test]
+fn suma_y_resta() {
+    assert_eq!(conchas(15, 8), 27);
+}
+
+#[test]
+fn un_dia_sin_mar() {
+    assert_eq!(conchas(0, 0), 20);
+}
+```
+? `total` va a cambiar, así que necesita `mut`.
+? Así como `+=` suma y guarda, `-=` resta y guarda.
+:::
+
+## tipos-basicos | Números, texto y verdadero o falso | 14
 Cada dato tiene un **tipo**, que dice qué es y qué se puede hacer con él. Rust suele deducirlo, pero puedes escribirlo tú con dos puntos:
 
 ```rust
@@ -227,7 +266,38 @@ fn main() {
 > Hay que convertir antes de dividir. Si divides como enteros obtienes 3 y los decimales ya se perdieron.
 :::
 
-## formato | Mostrar información | 6
+::: reto Un reloj. A partir de `segundos`, calcula los minutos que marca sin contar las horas completas. Con 3725 segundos (1 hora, 2 minutos y 5 segundos) la respuesta es 2.
+```rust inicio
+pub fn minutos(segundos: u32) -> u32 {
+    todo!()
+}
+```
+```rust solucion
+pub fn minutos(segundos: u32) -> u32 {
+    let todos = segundos / 60;
+    todos % 60
+}
+```
+```rust pruebas
+#[test]
+fn con_horas() {
+    assert_eq!(minutos(3725), 2);
+    assert_eq!(minutos(7199), 59);
+}
+
+#[test]
+fn justo_en_el_borde() {
+    assert_eq!(minutos(59), 0);
+    assert_eq!(minutos(60), 1);
+    assert_eq!(minutos(3600), 0);
+}
+```
+? ¿Cuántos minutos completos caben en esos segundos? Es una división entera.
+? De esos minutos, quita las horas completas. El resto de dividir por 60 es justo lo que sobra.
+? La última línea, sin punto y coma, es la respuesta.
+:::
+
+## formato | Mostrar información | 11
 `println!` acepta huecos `{}` que se rellenan en orden, por nombre o por posición. Después de `:` pones cómo quieres verlo:
 
 ```rust
@@ -292,7 +362,35 @@ fn main() {
 > Los arreglos no tienen una única forma «para personas», así que no aceptan `{}`. Con `{:?}` ves su forma de depuración.
 :::
 
-## tu-taller | Instalar Rust y leer errores | 8
+::: reto Arma una línea de recibo: el producto a la izquierda en 10 espacios y el precio a la derecha en 8, con dos decimales. Usa `format!`, que entrega el texto en vez de mostrarlo.
+```rust inicio
+pub fn linea(producto: &str, precio: f64) -> String {
+    todo!()
+}
+```
+```rust solucion
+pub fn linea(producto: &str, precio: f64) -> String {
+    format!("{producto:<10}{precio:>8.2}")
+}
+```
+```rust pruebas
+#[test]
+fn queda_alineado() {
+    assert_eq!(linea("Pan", 1.5), "Pan           1.50");
+    assert_eq!(linea("Empanada", 12.345), "Empanada     12.35");
+}
+
+#[test]
+fn siempre_mide_lo_mismo() {
+    assert_eq!(linea("Té", 3.0).chars().count(), 18);
+}
+```
+? Todo cabe en un solo `format!`, sin punto y coma al final.
+? `{producto:<10}` ocupa diez espacios y alinea a la izquierda.
+? Las opciones se combinan: primero la alineación y el ancho, después los decimales, como en `{precio:>8.2}`.
+:::
+
+## tu-taller | Instalar Rust y leer errores | 16
 Puedes hacer todo el curso con el Playground. Para proyectos de verdad, instala Rust en tu computador con `rustup`, la herramienta oficial. Está en [rustup.rs](https://rustup.rs). En Linux y macOS:
 
 ```consola
@@ -353,4 +451,37 @@ El código `E0384` tiene una explicación completa: `rustc --explain E0384`.
 - [ ] El código para buscar ayuda
 - [x] El archivo, la línea y la columna del problema
 > En la mayoría de editores puedes hacer clic en esa ruta y te lleva directo al lugar.
+:::
+
+::: reto Este código tiene tres errores. Pruébalo, lee el primer mensaje, arréglalo y vuelve a probar. El compilador te irá mostrando los demás.
+```rust inicio nocompila
+// Precio de varias unidades con un impuesto del 19 %
+pub fn etiqueta(precio: f64, unidades: i32) -> String {
+    let con_impuesto = precio * 1.19
+    let total = con_impuesto * unidades;
+    let texto = format!("Total: ");
+    texto = format!("{texto}{total:.2}");
+    texto
+}
+```
+```rust solucion
+// Precio de varias unidades con un impuesto del 19 %
+pub fn etiqueta(precio: f64, unidades: i32) -> String {
+    let con_impuesto = precio * 1.19;
+    let total = con_impuesto * unidades as f64;
+    let mut texto = format!("Total: ");
+    texto = format!("{texto}{total:.2}");
+    texto
+}
+```
+```rust pruebas
+#[test]
+fn calcula_y_escribe() {
+    assert_eq!(etiqueta(100.0, 2), "Total: 238.00");
+    assert_eq!(etiqueta(10.0, 0), "Total: 0.00");
+}
+```
+? El primer mensaje dice `expected ';'`. Mira el final de la línea que señala.
+? El segundo es de tipos: no puedes multiplicar un `f64` por un `i32`. Convierte `unidades` con `as`.
+? El tercero ya lo conoces: `cannot assign twice to immutable variable`.
 :::

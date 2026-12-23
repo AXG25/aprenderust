@@ -1,6 +1,6 @@
 # Concurrencia | 3 | Varios hilos a la vez, con el compilador cuidando que no se pisen.
 
-## hilos | Hilos | 8
+## hilos | Hilos | 16
 Un **hilo** ejecuta código al mismo tiempo que los demás. Tu computador tiene varios núcleos, y con hilos los pones a trabajar juntos.
 
 ```rust
@@ -93,7 +93,58 @@ fn main() {
 > El hilo principal hace una mitad mientras el otro hace la suya.
 :::
 
-## canales | Canales: pasar mensajes | 8
+::: reto Ejecuta cada tarea en su propio hilo, **todas a la vez**, y devuelve los resultados en orden. Si una tarea entra en panic, su resultado es `None` y las demás siguen.
+```rust inicio
+pub type Tarea = Box<dyn FnOnce() -> i32 + Send>;
+
+pub fn ejecutar_todas(tareas: Vec<Tarea>) -> Vec<Option<i32>> {
+    todo!()
+}
+```
+```rust solucion
+pub type Tarea = Box<dyn FnOnce() -> i32 + Send>;
+
+pub fn ejecutar_todas(tareas: Vec<Tarea>) -> Vec<Option<i32>> {
+    // Este collect es necesario: lanza todos los hilos antes de esperar al primero.
+    let hilos: Vec<_> = tareas.into_iter().map(std::thread::spawn).collect();
+    hilos.into_iter().map(|h| h.join().ok()).collect()
+}
+```
+```rust pruebas
+#[test]
+fn en_orden() {
+    let r = ejecutar_todas(vec![Box::new(|| 1), Box::new(|| 2), Box::new(|| 3)]);
+    assert_eq!(r, [Some(1), Some(2), Some(3)]);
+    assert!(ejecutar_todas(vec![]).is_empty());
+}
+
+#[test]
+fn un_panic_no_tumba_a_las_demas() {
+    let r = ejecutar_todas(vec![Box::new(|| 1), Box::new(|| panic!("a propósito")), Box::new(|| 3)]);
+    assert_eq!(r, [Some(1), None, Some(3)]);
+}
+
+#[test]
+fn corren_a_la_vez() {
+    use std::{sync::mpsc, time::Duration};
+    let (tx, rx) = mpsc::channel();
+    // La primera espera un aviso de la segunda.
+    let r = ejecutar_todas(vec![
+        Box::new(move || rx.recv_timeout(Duration::from_secs(2)).unwrap_or(-1)),
+        Box::new(move || {
+            tx.send(7).unwrap();
+            0
+        }),
+    ]);
+    assert_eq!(r, [Some(7), Some(0)], "la segunda no arrancó hasta que terminó la primera");
+}
+```
+? `thread::spawn(tarea)` acepta la caja directamente, porque una `Box<dyn FnOnce()>` también se puede llamar.
+? Los iteradores son perezosos. Si lanzas y esperas en la misma cadena, corren de a una. Junta primero los hilos en un `Vec`.
+? `join()` devuelve `Err` si el hilo entró en panic, y `.ok()` lo convierte en `None`.
+:::
+
+## canales | Canales: pasar mensajes | 16
 Una forma segura de coordinar hilos es que no compartan nada: que se envíen mensajes. Un **canal** tiene un extremo para enviar y otro para recibir.
 
 ```rust
@@ -160,6 +211,73 @@ fn main() {
 - [ ] `channel()`
 - [x] `sync_channel(100)`
 > Con el canal sin límite, el archivo entero acabaría en memoria esperando turno.
+:::
+
+::: reto Construye una etapa de una cadena de montaje: en un hilo aparte recibe cada valor de `entrada`, le aplica `f` y lo pasa a un canal con espacio para `limite`. Devuelve el extremo que recibe, para poder conectar otra etapa.
+```rust inicio
+use std::sync::mpsc::{Receiver, sync_channel};
+use std::thread;
+
+pub fn etapa<T, R>(
+    entrada: Receiver<T>,
+    limite: usize,
+    f: impl Fn(T) -> R + Send + 'static,
+) -> Receiver<R>
+where
+    T: Send + 'static,
+    R: Send + 'static,
+{
+    todo!()
+}
+```
+```rust solucion
+use std::sync::mpsc::{Receiver, sync_channel};
+use std::thread;
+
+pub fn etapa<T, R>(
+    entrada: Receiver<T>,
+    limite: usize,
+    f: impl Fn(T) -> R + Send + 'static,
+) -> Receiver<R>
+where
+    T: Send + 'static,
+    R: Send + 'static,
+{
+    let (tx, rx) = sync_channel(limite);
+    thread::spawn(move || {
+        for valor in entrada {
+            if tx.send(f(valor)).is_err() {
+                break; // nadie escucha: no tiene sentido seguir
+            }
+        }
+    });
+    rx
+}
+```
+```rust pruebas
+#[test]
+fn dos_etapas_en_cadena() {
+    let (tx, rx) = sync_channel(1);
+    thread::spawn(move || (1..=100).for_each(|n| tx.send(n).unwrap()));
+    let dobles = etapa(rx, 4, |n: u32| n * 2);
+    let textos: Vec<String> = etapa(dobles, 4, |n| format!("#{n}")).iter().collect();
+    assert_eq!(textos.len(), 100);
+    assert_eq!((textos[0].as_str(), textos[99].as_str()), ("#2", "#200"));
+}
+
+#[test]
+fn si_nadie_escucha_todo_se_apaga() {
+    let (tx, rx) = sync_channel(1);
+    let productor = thread::spawn(move || (0u64..).take_while(|n| tx.send(*n).is_ok()).count());
+    let salida = etapa(rx, 1, |n| n + 1);
+    assert_eq!(salida.iter().take(3).collect::<Vec<_>>(), [1, 2, 3]);
+    drop(salida);
+    assert!(productor.join().unwrap() >= 3); // termina en vez de quedarse esperando
+}
+```
+? Crea el canal con `sync_channel(limite)`, lanza el hilo con `move` y devuelve `rx`.
+? `for valor in entrada` termina solo cuando ya no quedan emisores.
+? `send` devuelve `Err` si soltaron el receptor. En ese caso sal del ciclo.
 :::
 
 ## arc-mutex | Memoria compartida: Arc y Mutex | 9
@@ -341,7 +459,7 @@ compila, así que se cumple
 > Solo con `unsafe impl Send` puedes afirmarlo a mano, y entonces la responsabilidad es tuya.
 :::
 
-## atomicos | Atómicos y orden de memoria | 11
+## atomicos | Atómicos y orden de memoria | 20
 Para un simple contador, un `Mutex` es demasiado. Los tipos **atómicos** se modifican en una sola operación indivisible del procesador:
 
 ```rust
@@ -473,4 +591,91 @@ fn main() {
 }
 ```
 > De ahí vienen los nombres: *adquieres* el candado y lo *sueltas*. Lo que pasó antes de soltarlo es visible para quien lo adquiera después.
+:::
+
+::: reto Controla cuántos hilos entran a la vez, sin `Mutex`. `tomar` ocupa un cupo y devuelve `true`, o `false` si no quedan. `soltar` lo devuelve. El contador nunca puede bajar de cero.
+```rust inicio
+use std::sync::atomic::{AtomicUsize, Ordering::*};
+
+pub struct Cupos {
+    libres: AtomicUsize,
+}
+
+impl Cupos {
+    pub fn nuevos(n: usize) -> Self {
+        Cupos { libres: AtomicUsize::new(n) }
+    }
+
+    pub fn tomar(&self) -> bool {
+        todo!()
+    }
+
+    pub fn soltar(&self) {
+        todo!()
+    }
+}
+```
+```rust solucion
+use std::sync::atomic::{AtomicUsize, Ordering::*};
+
+pub struct Cupos {
+    libres: AtomicUsize,
+}
+
+impl Cupos {
+    pub fn nuevos(n: usize) -> Self {
+        Cupos { libres: AtomicUsize::new(n) }
+    }
+
+    pub fn tomar(&self) -> bool {
+        let mut actual = self.libres.load(Relaxed);
+        while actual > 0 {
+            match self.libres.compare_exchange_weak(actual, actual - 1, Acquire, Relaxed) {
+                Ok(_) => return true,
+                Err(real) => actual = real,
+            }
+        }
+        false
+    }
+
+    pub fn soltar(&self) {
+        self.libres.fetch_add(1, Release);
+    }
+}
+```
+```rust pruebas
+#[test]
+fn se_acaban_y_vuelven() {
+    let c = Cupos::nuevos(2);
+    assert!(c.tomar() && c.tomar());
+    assert!(!c.tomar());
+    c.soltar();
+    assert!(c.tomar());
+}
+
+#[test]
+fn nunca_entran_de_mas() {
+    let c = Cupos::nuevos(3);
+    let (dentro, maximo) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                for _ in 0..2000 {
+                    if c.tomar() {
+                        maximo.fetch_max(dentro.fetch_add(1, SeqCst) + 1, SeqCst);
+                        std::thread::yield_now();
+                        dentro.fetch_sub(1, SeqCst);
+                        c.soltar();
+                    }
+                }
+            });
+        }
+    });
+    assert!(maximo.load(SeqCst) <= 3, "entraron {}", maximo.load(SeqCst));
+    assert!(c.tomar() && c.tomar() && c.tomar() && !c.tomar());
+}
+```
+? Leer y después restar en dos pasos no sirve: otro hilo puede colarse en medio.
+? Usa el ciclo de la lección: lee el valor y, mientras sea mayor que cero, intenta cambiarlo por uno menos con `compare_exchange_weak`.
+? Al tomar usa `Acquire` y al soltar `Release`, igual que en el candado `Giro`.
 :::

@@ -49,13 +49,13 @@ escribir("dist/app/sw.js", leer("web/pwa/sw.js", "utf8").replace("VERSION", () =
 mkdirSync("dist/artifact"); for (const f of ["index.html", "app.js", "parser.js"]) cpSync("web/" + f, "dist/artifact/" + f);
 cpSync("curso", "dist/artifact/curso", { recursive: true });
 
-const retos = [];
+const retos = [], rotos = [];
 for (const t of Object.values(curso)) for (const l of leerModulo(t).lecciones) {
   const suyos = l.bloques.filter(b => b.tipo === "reto"); assert(suyos.length < 2, l.id);
   for (const r of suyos) {
     const de = k => r.bloques.find(b => b.attrs?.includes(k)).src;
     escribir(`dist/practica/tests/${l.id}.rs`, `// ${l.titulo}\n// ${r.enunciado.replace(/\n/g, " ")}\n// Corre: cargo test --test ${l.id}\n\n${de("inicio")}\n\n${de("pruebas")}\n`);
-    retos.push(l.id);
+    retos.push(l.id); if (r.bloques.find(b => b.attrs?.includes("inicio")).attrs.includes("nocompila")) rotos.push(l.id);
   }
 }
 escribir("dist/practica/Cargo.toml", `[package]\nname = "practica"\nversion = "0.1.0"\nedition = "2024"\n\n[lints.rust]\nunused = "allow"\n`);
@@ -74,7 +74,7 @@ Una sola vez, con internet:
 Después, sin internet:
 
 - **Ejemplos:** pega el código en \`src/main.rs\` y corre \`cargo run\`.
-- **Retos:** abre \`tests/<reto>.rs\`, completa el código y corre \`cargo test --test <reto>\`. Al principio fallan, y \`macro-rules\` y \`coherencia\` ni siquiera compilan: así deben empezar.
+- **Retos:** abre \`tests/<reto>.rs\`, completa el código y corre \`cargo test --test <reto>\`. Al principio fallan, y estos ni siquiera compilan (así deben empezar): ${rotos.join(", ")}.
 - **Documentación oficial:** \`rustup doc\` abre los libros y la referencia que ya quedaron en tu computador.
 
 Retos, en orden: ${retos.join(", ")}.

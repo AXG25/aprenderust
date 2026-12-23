@@ -1,6 +1,6 @@
 # Closures e iteradores | 2 | Transforma datos con cadenas cortas que compilan a ciclos rápidos.
 
-## closures | Closures | 8
+## closures | Closures | 14
 Un **closure** es una función sin nombre que puede usar variables de su alrededor:
 
 ```rust
@@ -81,7 +81,51 @@ fn main() {
 > También puedes pasar funciones normales: `dos_veces(i32::abs, -5)`.
 :::
 
-## iteradores | Iteradores | 9
+::: reto Dos funciones que devuelven closures. `componer(f, g)` da una que aplica `f` y después `g`. `contador(paso)` da una que cada vez entrega el siguiente múltiplo: `paso`, `2·paso`, `3·paso`...
+```rust inicio
+pub fn componer(f: impl Fn(i32) -> i32, g: impl Fn(i32) -> i32) -> impl Fn(i32) -> i32 {
+    |x| x // reemplaza este closure
+}
+
+pub fn contador(paso: u32) -> impl FnMut() -> u32 {
+    || 0 // reemplaza este closure
+}
+```
+```rust solucion
+pub fn componer(f: impl Fn(i32) -> i32, g: impl Fn(i32) -> i32) -> impl Fn(i32) -> i32 {
+    move |x| g(f(x))
+}
+
+pub fn contador(paso: u32) -> impl FnMut() -> u32 {
+    let mut total = 0;
+    move || {
+        total += paso;
+        total
+    }
+}
+```
+```rust pruebas
+#[test]
+fn en_orden() {
+    let h = componer(|x| x + 1, |x| x * 10);
+    assert_eq!(h(2), 30);
+    assert_eq!(h(0), 10);
+}
+
+#[test]
+fn cada_contador_lleva_su_cuenta() {
+    let mut de_a_dos = contador(2);
+    let mut de_a_cinco = contador(5);
+    assert_eq!((de_a_dos(), de_a_dos(), de_a_dos()), (2, 4, 6));
+    assert_eq!(de_a_cinco(), 5);
+}
+```
+? Los closures van a vivir más que la función: necesitan `move`.
+? `componer` cabe en una línea: `move |x| g(f(x))`.
+? En `contador`, crea `let mut total = 0;` antes del closure. Él se queda con esa variable y la recuerda entre llamadas.
+:::
+
+## iteradores | Iteradores | 15
 Un **iterador** entrega elementos uno por uno. El trait completo cabe en una línea importante:
 
 ```rust fragmento
@@ -171,6 +215,38 @@ fn main() {
 }
 ```
 > Una cadena se lee de arriba abajo, como una receta: recorre, mide, filtra, suma.
+:::
+
+::: reto Escribe `iniciales`: la primera letra de cada palabra, en mayúscula. `"ana maría lópez"` da `"AML"`. Intenta hacerlo con una sola cadena de iteradores.
+```rust inicio
+pub fn iniciales(nombre: &str) -> String {
+    todo!()
+}
+```
+```rust solucion
+pub fn iniciales(nombre: &str) -> String {
+    nombre
+        .split_whitespace()
+        .filter_map(|p| p.chars().next())
+        .flat_map(|c| c.to_uppercase())
+        .collect()
+}
+```
+```rust pruebas
+#[test]
+fn nombres() {
+    assert_eq!(iniciales("ana maría lópez"), "AML");
+    assert_eq!(iniciales("  óscar   ñañez "), "ÓÑ");
+}
+
+#[test]
+fn vacio() {
+    assert_eq!(iniciales("   "), "");
+}
+```
+? `split_whitespace()` separa por espacios y se salta los repetidos.
+? `p.chars().next()` da un `Option<char>`. `filter_map` se queda con los que existen.
+? `to_uppercase()` puede dar más de un carácter, por eso usas `flat_map`. Al final, `collect()` arma el `String`.
 :::
 
 ## adaptadores | Combinar iteradores | 9

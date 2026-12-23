@@ -1,6 +1,6 @@
 # Aprende Rust
 
-Curso de Rust en español, desde cero hasta nivel avanzado: 73 lecciones y 165 ejercicios.
+Curso de Rust en español, desde cero hasta nivel avanzado: 92 lecciones y 226 ejercicios.
 Se instala en el celular y funciona sin internet: https://aprenderust.axg25.com
 
 ## Carpetas

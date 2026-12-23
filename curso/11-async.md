@@ -1,6 +1,6 @@
 # Async por dentro | 4 | Qué es un Future, cómo se ejecuta y cómo usarlo bien con Tokio.
 
-## futures | Qué es un Future | 9
+## futures | Qué es un Future | 18
 Un servidor con 10 000 conexiones pasa casi todo el tiempo **esperando**. Un hilo por conexión sería un desperdicio. Con `async`, unos pocos hilos atienden miles de tareas: cuando una espera, el hilo pasa a otra.
 
 Una función `async` no hace nada al llamarla. Devuelve un **Future**, un valor que describe trabajo pendiente:
@@ -58,6 +58,96 @@ La librería estándar define `Future`, y el ejecutor lo pones tú. El más usad
 - [x] Para avisarle al ejecutor que un futuro puede avanzar y conviene volver a hacerle `poll`
 - [ ] Para cancelar un futuro
 > Sin él, el ejecutor tendría que preguntar sin parar y gastaría procesador.
+:::
+
+::: reto Escribe `Ceder`, un futuro que le da el turno a los demás una sola vez. En el primer `poll` pide que lo despierten y responde `Pending`. En el segundo termina. Tokio trae uno igual: `yield_now`.
+```rust inicio
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+#[derive(Default)]
+pub struct Ceder {
+    ya: bool,
+}
+
+impl Future for Ceder {
+    type Output = ();
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+        todo!()
+    }
+}
+```
+```rust solucion
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+#[derive(Default)]
+pub struct Ceder {
+    ya: bool,
+}
+
+impl Future for Ceder {
+    type Output = ();
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+        if self.ya {
+            return Poll::Ready(());
+        }
+        self.ya = true;
+        cx.waker().wake_by_ref(); // sin esto, nadie volvería a preguntar
+        Poll::Pending
+    }
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+    use std::task::Wake;
+
+    #[derive(Default)]
+    struct Timbre(AtomicU32);
+
+    impl Wake for Timbre {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, SeqCst);
+        }
+    }
+
+    #[test]
+    fn cede_una_vez_y_avisa() {
+        let timbre = Arc::new(Timbre::default());
+        let waker = Arc::clone(&timbre).into();
+        let mut cx = Context::from_waker(&waker);
+        let mut f = std::pin::pin!(Ceder::default());
+
+        assert!(f.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(timbre.0.load(SeqCst), 1, "responde Pending, pero antes toca el timbre");
+        assert!(f.as_mut().poll(&mut cx).is_ready());
+        assert_eq!(timbre.0.load(SeqCst), 1, "al terminar no hace falta avisar");
+    }
+
+    #[test]
+    fn sirve_con_await() {
+        let mut f = std::pin::pin!(async {
+            Ceder::default().await;
+            Ceder::default().await;
+            7
+        });
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        assert!(f.as_mut().poll(&mut cx).is_pending());
+        assert!(f.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(f.as_mut().poll(&mut cx), Poll::Ready(7));
+    }
+}
+```
+? `self.ya` dice si ya cediste. Como `Ceder` es `Unpin`, puedes cambiarlo a través del `Pin`.
+? Antes de responder `Pending` hay que garantizar que alguien toque el timbre: `cx.waker().wake_by_ref()`.
 :::
 
 ## ejecutor | Escribe tu propio ejecutor | 11
@@ -269,7 +359,7 @@ mod pruebas {
 ? Solo cuando ambos sean `Some`, sácalos con `take()` y devuelve `Ready`.
 :::
 
-## pin | Pin: datos que no se mueven | 10
+## pin | Pin: datos que no se mueven | 20
 En la firma de `poll` hay un `Pin<&mut Self>`. ¿Por qué?
 
 Mira esta función: guarda una referencia a una variable suya y luego espera.
@@ -335,6 +425,117 @@ Si escribes un futuro que contiene otro, necesitas pasar de `Pin<&mut Tú>` a `P
 - [x] Que se puede mover sin problema aunque esté detrás de un `Pin`
 - [ ] Que no implementa `Future`
 > `i32`, `String` y `Box<T>` son `Unpin`. Sus datos no dependen de su propia dirección.
+:::
+
+::: reto `ConLimite` envuelve otro futuro y le hace `poll` máximo `quedan` veces. Si termina a tiempo entrega `Some(valor)`. Si se acaban los intentos, `None`. Con 0 intentos ni siquiera pregunta.
+```rust inicio
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+pub struct ConLimite<F> {
+    futuro: Pin<Box<F>>,
+    quedan: u32,
+}
+
+pub fn con_limite<F: Future>(futuro: F, intentos: u32) -> ConLimite<F> {
+    todo!()
+}
+
+impl<F: Future> Future for ConLimite<F> {
+    type Output = Option<F::Output>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        todo!()
+    }
+}
+```
+```rust solucion
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+pub struct ConLimite<F> {
+    futuro: Pin<Box<F>>,
+    quedan: u32,
+}
+
+pub fn con_limite<F: Future>(futuro: F, intentos: u32) -> ConLimite<F> {
+    ConLimite { futuro: Box::pin(futuro), quedan: intentos }
+}
+
+impl<F: Future> Future for ConLimite<F> {
+    type Output = Option<F::Output>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if self.quedan == 0 {
+            return Poll::Ready(None);
+        }
+        self.quedan -= 1;
+        match self.futuro.as_mut().poll(cx) {
+            Poll::Ready(v) => Poll::Ready(Some(v)),
+            // Fue el último intento: nadie volvería a despertarnos para decir None.
+            Poll::Pending if self.quedan == 0 => Poll::Ready(None),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::future::poll_fn;
+    use std::task::Waker;
+
+    /// Termina en el poll número `n`.
+    fn tarda(n: u32) -> impl Future<Output = u32> {
+        let mut van = 0;
+        poll_fn(move |_| {
+            van += 1;
+            if van == n { Poll::Ready(van) } else { Poll::Pending }
+        })
+    }
+
+    /// Hace poll hasta que termine. Devuelve el valor y cuántos hizo.
+    fn correr<F: Future>(f: F) -> (F::Output, u32) {
+        let mut f = std::pin::pin!(f);
+        let mut cx = Context::from_waker(Waker::noop());
+        for n in 1..100 {
+            if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+                return (v, n);
+            }
+        }
+        panic!("nunca terminó");
+    }
+
+    #[test]
+    fn a_tiempo() {
+        assert_eq!(correr(con_limite(tarda(1), 3)), (Some(1), 1));
+        assert_eq!(correr(con_limite(tarda(3), 3)), (Some(3), 3));
+    }
+
+    #[test]
+    fn se_acaban_los_intentos() {
+        assert_eq!(correr(con_limite(tarda(4), 3)), (None, 3));
+        assert_eq!(correr(con_limite(tarda(1), 0)), (None, 1));
+    }
+
+    #[test]
+    fn acepta_futuros_que_no_se_pueden_mover() {
+        let f = async {
+            let datos = [1, 2, 3];
+            let r = &datos;
+            tarda(2).await;
+            r.iter().sum::<i32>()
+        };
+        assert_eq!(correr(con_limite(f, 5)), (Some(6), 2));
+    }
+}
+```
+? `Box::pin(futuro)` lo deja fijo en el montón. Por eso `ConLimite` sí se puede mover y puedes tocar sus campos.
+? `self.futuro.as_mut()` da el `Pin<&mut F>` que necesita `poll`.
+? Si fue el último intento y respondió `Pending`, contesta `None` ahí mismo, sin esperar otra llamada.
 :::
 
 ## tokio | Tokio en la práctica | 10

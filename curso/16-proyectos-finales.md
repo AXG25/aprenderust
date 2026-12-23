@@ -1,4 +1,4 @@
-# Proyectos finales | 4 | Cinco programas completos que juntan todo lo anterior.
+# Proyectos finales | 4 | Una base de datos guiada paso a paso y tres proyectos para construir por tu cuenta.
 
 ## proyecto-grep | Buscador de texto: mini grep | 40
 Vas a construir una herramienta de terminal que busca un texto en archivos, como `grep`. Aquí se practica la forma de un programa real: lógica en `lib.rs`, entrada y salida en `main.rs`, errores claros y pruebas sin tocar el disco.
@@ -101,7 +101,7 @@ fn el_resultado_no_depende_del_patron() {
 ? La firma solo marca `'t` en `texto`. Por eso el último test compila.
 :::
 
-## proyecto-kv | Base de datos clave-valor | 60
+## proyecto-kv | Base de datos clave-valor: el diseño | 20
 Construye un almacén que sobrevive a un corte de luz. El diseño se llama **Bitcask** y es sorprendentemente simple:
 
 - Todo cambio se **agrega al final** de un archivo. Nunca se modifica lo ya escrito.
@@ -120,15 +120,15 @@ El formato de cada registro:
 
 Un valor de largo `u32::MAX` marca un borrado. El `crc` detecta registros a medio escribir, que es justo lo que queda después de un corte.
 
-### Etapas
-- **1.** `set`, `get` y `del` con el mapa en memoria y el archivo como bitácora.
-- **2.** Recuperación: al abrir, relee todo. Si el último registro está incompleto o su `crc` no coincide, corta el archivo ahí con `set_len`.
-- **3.** Durabilidad: `sync_data()` después de escribir. Mide cuánto cuesta y ofrece agrupar varias escrituras.
-- **4.** Compactación: escribe un archivo nuevo, sincronízalo y reemplázalo con `fs::rename`, que es atómico.
-- **5.** Concurrencia: un escritor y muchos lectores, con `RwLock` o un archivo por segmento.
-- **6.** Un servidor TCP con Tokio que hable un subconjunto del protocolo de Redis.
+### El plan
+Las próximas cuatro lecciones la construyen pieza por pieza, y al final queda un programa de terminal que puedes usar:
 
-Para probar la etapa 2 de verdad, corta el archivo en **cada** byte posible y verifica que siempre abra con todo lo que estaba completo.
+- **1.** El registro: guardarlo y detectar si se dañó.
+- **2.** El almacén: poner, leer y borrar.
+- **3.** La recuperación: abrir después de un corte de luz.
+- **4.** La compactación y el programa completo.
+
+Antes, un calentamiento con la idea central: leer registros uno tras otro y detenerse en el primero incompleto.
 
 ::: reto Escribe `leer_todo`: interpreta registros `[largo_clave u8][largo_valor u8][clave][valor]` y devuelve el mapa final junto con la cantidad de bytes válidos. Se detiene sin error en el primer registro incompleto. Un valor vacío borra la clave.
 ```rust inicio
@@ -199,6 +199,1049 @@ mod pruebas {
 ? `slice.get(a..b)?` devuelve `None` si se sale, sin panic.
 ? Un patrón útil: `let [lc, lv, resto @ ..] = datos else { return None };`
 :::
+
+## kv-registro | Paso 1: un registro que se defiende solo | 20
+Un corte de luz puede dejar un registro a medias, o lleno de ceros. Al volver a leerlo hay que poder decir «esto no sirve» sin adivinar. Para eso está el **crc**: un número calculado a partir de los bytes. Si cambia uno solo, el número ya no coincide.
+
+```rust
+/// CRC-32, el mismo de los archivos zip.
+fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn main() {
+    println!("{:08x}", crc32(b"123456789"));
+    println!("{:08x}", crc32(b"123456788"));
+}
+```
+```salida
+cbf43926
+bcf309b0
+```
+
+El orden de los campos importa:
+
+- El crc cubre **todo lo que viene después**, también los largos. Si solo cubriera el valor, un largo dañado te haría leer donde no es.
+- Los números van en un orden de bytes fijo, *little endian*. Así el archivo se puede llevar a otro computador.
+
+> El crc detecta accidentes, no ataques. Cualquiera puede cambiar los datos y recalcularlo. Contra eso se usa una firma criptográfica.
+
+::: quiz Un archivo quedó con ceros al final después de un corte. ¿Por qué no se confunden con un registro vacío?
+- [ ] Porque el cero es un byte inválido
+- [x] Porque el crc de ocho ceros no es cero, así que no coincide
+- [ ] Porque el sistema operativo borra los ceros
+> Un registro de puros ceros diría «crc 0, clave de 0 bytes, valor de 0 bytes». Como el crc cubre los largos, la cuenta no da.
+:::
+
+::: reto Escribe `codificar` y `decodificar` con el formato de la lección anterior: `[crc][largo clave][largo valor][clave][valor]`, los tres números en `u32` little endian. Un borrado lleva el largo `BORRADO` y no lleva valor. `decodificar` da `None` si falta algo o el crc no coincide.
+```rust inicio
+pub const BORRADO: u32 = u32::MAX;
+
+#[derive(Debug, PartialEq)]
+pub struct Registro<'a> {
+    pub clave: &'a [u8],
+    pub valor: Option<&'a [u8]>, // None: la clave se borró
+    pub bytes: usize,            // cuánto ocupa el registro completo
+}
+
+pub fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+pub fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    todo!()
+}
+
+pub fn decodificar(datos: &[u8]) -> Option<Registro<'_>> {
+    todo!()
+}
+```
+```rust solucion
+pub const BORRADO: u32 = u32::MAX;
+
+#[derive(Debug, PartialEq)]
+pub struct Registro<'a> {
+    pub clave: &'a [u8],
+    pub valor: Option<&'a [u8]>, // None: la clave se borró
+    pub bytes: usize,            // cuánto ocupa el registro completo
+}
+
+pub fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn largo(d: &[u8]) -> u32 {
+    u32::try_from(d.len()).ok().filter(|n| *n != BORRADO).expect("mide 4 GB o más")
+}
+
+pub fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    let mut r = vec![0; 4]; // espacio para el crc
+    r.extend(largo(clave).to_le_bytes());
+    r.extend(valor.map_or(BORRADO, largo).to_le_bytes());
+    r.extend(clave);
+    r.extend(valor.unwrap_or_default());
+    let crc = crc32(&r[4..]);
+    r[..4].copy_from_slice(&crc.to_le_bytes());
+    r
+}
+
+pub fn decodificar(datos: &[u8]) -> Option<Registro<'_>> {
+    let (crc, resto) = datos.split_first_chunk()?;
+    let (largo_clave, resto) = resto.split_first_chunk()?;
+    let (largo_valor, resto) = resto.split_first_chunk()?;
+    let (clave, resto) = resto.split_at_checked(u32::from_le_bytes(*largo_clave) as usize)?;
+    let valor = match u32::from_le_bytes(*largo_valor) {
+        BORRADO => None,
+        n => Some(resto.get(..n as usize)?),
+    };
+    let bytes = 12 + clave.len() + valor.map_or(0, <[u8]>::len);
+    let coincide = crc32(&datos[4..bytes]) == u32::from_le_bytes(*crc);
+    coincide.then_some(Registro { clave, valor, bytes })
+}
+```
+```rust pruebas
+#[test]
+fn ida_y_vuelta() {
+    for (clave, valor) in [(&b"mar"[..], Some(&b"azul"[..])), (b"mar", None), (b"", Some(b""))] {
+        let mut r = codificar(clave, valor);
+        let bytes = r.len();
+        r.extend(b"lo que sigue en el archivo");
+        assert_eq!(decodificar(&r), Some(Registro { clave, valor, bytes }));
+    }
+}
+
+#[test]
+fn el_formato_exacto() {
+    let r = codificar(b"a", Some(b"bc"));
+    assert_eq!(r[4..], [1, 0, 0, 0, 2, 0, 0, 0, b'a', b'b', b'c']);
+    assert_eq!(r[..4], crc32(&r[4..]).to_le_bytes());
+    assert_eq!(codificar(b"a", None)[4..], [1, 0, 0, 0, 255, 255, 255, 255, b'a']);
+}
+
+#[test]
+fn incompleto_o_danado() {
+    let r = codificar(b"clave", Some(b"valor"));
+    for corte in 0..r.len() {
+        assert_eq!(decodificar(&r[..corte]), None, "cortado en {corte}");
+    }
+    for i in 0..r.len() {
+        let mut d = r.clone();
+        d[i] ^= 1;
+        assert_eq!(decodificar(&d), None, "byte {i} cambiado");
+    }
+    assert_eq!(decodificar(&[0; 64]), None);
+}
+```
+? Al codificar, deja 4 bytes en cero, arma el resto, calcula el crc de `r[4..]` y cópialo al principio con `copy_from_slice`.
+? `split_first_chunk::<4>()` separa los primeros 4 bytes como un `&[u8; 4]`, justo lo que pide `u32::from_le_bytes`. Da `None` si no alcanzan.
+? Nunca uses un largo leído del archivo para cortar con `[a..b]`: si está dañado, es un panic. Usa `get` o `split_at_checked`.
+:::
+
+## kv-almacen | Paso 2: guardar y leer | 22
+Ahora el almacén: un archivo que solo crece y un mapa que recuerda dónde empieza cada valor.
+
+```consola
+archivo:  [mar=azul][sol=rojo][mar=verde]
+mapa:     mar → byte 53, 5 bytes
+          sol → byte 34, 4 bytes
+```
+
+El `mar=azul` viejo sigue ahí, pero nadie apunta a él. La compactación lo limpiará después.
+
+### Probar sin disco
+El almacén no pide un `File`, sino cualquier cosa que se pueda leer, escribir y recorrer. En las pruebas usas un `Cursor<Vec<u8>>`, que hace lo mismo en memoria:
+
+```rust
+use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+
+fn main() -> std::io::Result<()> {
+    let mut c = Cursor::new(vec![]);
+    c.write_all(b"hola mar")?;
+    c.seek(SeekFrom::Start(5))?;
+    let mut tres = [0; 3];
+    c.read_exact(&mut tres)?;
+    println!("{}", String::from_utf8_lossy(&tres));
+    Ok(())
+}
+```
+```salida
+mar
+```
+
+### Cuando el disco falla a la mitad
+`write_all` puede escribir la mitad y devolver un error, por ejemplo si el disco se llena. Dos decisiones te protegen:
+
+- El mapa cambia **después** de escribir, y solo si salió bien. Así la clave conserva su valor anterior.
+- Guardas tú mismo dónde termina lo válido, en `fin`. La siguiente escritura empieza ahí y tapa la basura que quedó.
+
+::: reto Completa `poner`, `borrar` (dice si la clave existía) y `leer`. `codificar` ya está lista. Una prueba simula un disco que falla a mitad de una escritura.
+```rust inicio
+use std::collections::HashMap;
+use std::io::{self, Read, Seek, SeekFrom, Write};
+
+pub struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>, // dónde empieza cada valor y cuánto mide
+    fin: u64,                             // hasta dónde llega lo válido
+}
+
+impl<A: Read + Write + Seek> Almacen<A> {
+    pub fn nuevo(archivo: A) -> Self {
+        Almacen { archivo, mapa: HashMap::new(), fin: 0 }
+    }
+
+    pub fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        todo!()
+    }
+
+    pub fn borrar(&mut self, clave: &[u8]) -> io::Result<bool> {
+        todo!()
+    }
+
+    pub fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        todo!()
+    }
+}
+
+// Del paso 1.
+fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    let largo = |d: &[u8]| u32::try_from(d.len()).ok().filter(|n| *n != u32::MAX).expect("mide 4 GB o más");
+    let mut r = vec![0; 4];
+    r.extend(largo(clave).to_le_bytes());
+    r.extend(valor.map_or(u32::MAX, largo).to_le_bytes());
+    r.extend(clave);
+    r.extend(valor.unwrap_or_default());
+    let crc = crc32(&r[4..]);
+    r[..4].copy_from_slice(&crc.to_le_bytes());
+    r
+}
+```
+```rust solucion
+use std::collections::HashMap;
+use std::io::{self, Read, Seek, SeekFrom, Write};
+
+pub struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>, // dónde empieza cada valor y cuánto mide
+    fin: u64,                             // hasta dónde llega lo válido
+}
+
+impl<A: Read + Write + Seek> Almacen<A> {
+    pub fn nuevo(archivo: A) -> Self {
+        Almacen { archivo, mapa: HashMap::new(), fin: 0 }
+    }
+
+    fn agregar(&mut self, registro: &[u8]) -> io::Result<()> {
+        self.archivo.seek(SeekFrom::Start(self.fin))?;
+        self.archivo.write_all(registro)?;
+        self.fin += registro.len() as u64; // solo si todo se escribió
+        Ok(())
+    }
+
+    pub fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        self.agregar(&codificar(clave, Some(valor)))?;
+        // El valor es lo último del registro.
+        self.mapa.insert(clave.to_vec(), (self.fin - valor.len() as u64, valor.len()));
+        Ok(())
+    }
+
+    pub fn borrar(&mut self, clave: &[u8]) -> io::Result<bool> {
+        if !self.mapa.contains_key(clave) {
+            return Ok(false);
+        }
+        self.agregar(&codificar(clave, None))?;
+        self.mapa.remove(clave);
+        Ok(true)
+    }
+
+    pub fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        let Some(&(pos, largo)) = self.mapa.get(clave) else {
+            return Ok(None);
+        };
+        let mut valor = vec![0; largo];
+        self.archivo.seek(SeekFrom::Start(pos))?;
+        self.archivo.read_exact(&mut valor)?;
+        Ok(Some(valor))
+    }
+}
+
+// Del paso 1.
+fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    let largo = |d: &[u8]| u32::try_from(d.len()).ok().filter(|n| *n != u32::MAX).expect("mide 4 GB o más");
+    let mut r = vec![0; 4];
+    r.extend(largo(clave).to_le_bytes());
+    r.extend(valor.map_or(u32::MAX, largo).to_le_bytes());
+    r.extend(clave);
+    r.extend(valor.unwrap_or_default());
+    let crc = crc32(&r[4..]);
+    r[..4].copy_from_slice(&crc.to_le_bytes());
+    r
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::io::Cursor;
+
+    /// Un disco en memoria que se queda sin espacio después de `quedan` bytes.
+    struct Disco {
+        datos: Cursor<Vec<u8>>,
+        quedan: usize,
+    }
+
+    impl Read for Disco {
+        fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+            self.datos.read(b)
+        }
+    }
+    impl Seek for Disco {
+        fn seek(&mut self, p: SeekFrom) -> io::Result<u64> {
+            self.datos.seek(p)
+        }
+    }
+    impl Write for Disco {
+        fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+            if self.quedan == 0 {
+                return Err(io::Error::other("disco lleno"));
+            }
+            let n = self.datos.write(&b[..b.len().min(self.quedan)])?;
+            self.quedan -= n;
+            Ok(n)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn guarda_cambia_y_borra() -> io::Result<()> {
+        let mut a = Almacen::nuevo(Cursor::new(vec![]));
+        a.poner(b"mar", b"azul")?;
+        a.poner(b"sol", b"rojo")?;
+        assert_eq!(a.leer(b"mar")?, Some(b"azul".to_vec()));
+        a.poner(b"mar", b"verde")?; // después de leer, sigue escribiendo al final
+        assert_eq!(a.leer(b"mar")?, Some(b"verde".to_vec()));
+        assert_eq!(a.leer(b"sol")?, Some(b"rojo".to_vec()));
+        assert_eq!((a.borrar(b"mar")?, a.borrar(b"mar")?), (true, false));
+        assert_eq!(a.leer(b"mar")?, None);
+        a.poner(b"vacio", b"")?;
+        assert_eq!(a.leer(b"vacio")?, Some(vec![]));
+        Ok(())
+    }
+
+    #[test]
+    fn un_fallo_no_dana_lo_anterior() -> io::Result<()> {
+        let mut a = Almacen::nuevo(Disco { datos: Cursor::default(), quedan: 1000 });
+        a.poner(b"mar", b"azul")?;
+        a.archivo.quedan = 7;
+        assert!(a.poner(b"mar", b"verde").is_err());
+        a.archivo.quedan = 1000;
+        assert_eq!(a.leer(b"mar")?, Some(b"azul".to_vec()));
+        a.poner(b"sol", b"rojo")?;
+        let esperado = [codificar(b"mar", Some(b"azul")), codificar(b"sol", Some(b"rojo"))].concat();
+        assert_eq!(a.archivo.datos.get_ref(), &esperado, "la basura quedó en medio");
+        Ok(())
+    }
+}
+```
+? Haz una función privada `agregar(&mut self, registro: &[u8])` que salte a `fin`, escriba y avance `fin`. La usan `poner` y `borrar`.
+? El valor es lo último del registro: empieza en `self.fin - valor.len() as u64`, una vez que `fin` ya avanzó.
+? Para leer: `seek` a la posición y `read_exact` sobre un `vec![0; largo]`.
+:::
+
+## kv-recuperar | Paso 3: sobrevivir al corte | 25
+El mapa vive en memoria y se pierde al cerrar. Al abrir hay que rehacerlo leyendo el archivo de principio a fin. Y ahí aparece lo que dejó el corte.
+
+La regla: **lee registros válidos hasta el primero que no lo sea, y corta el archivo ahí**. Como solo escribes al final, un corte únicamente puede dañar lo último.
+
+¿Por qué cortar, si ya sabes dónde está `fin`? Porque la basura puede contener pedazos con apariencia de registros buenos. Si escribes encima solo una parte, uno viejo podría quedar alineado y «revivir» la próxima vez.
+
+Cortar no está en `Read`, `Write` ni `Seek`. `File` tiene `set_len` y el `Vec` del `Cursor` tiene `truncate`. Un trait propio los une:
+
+```rust
+use std::fs::File;
+use std::io::{self, Cursor};
+
+trait Cortar {
+    fn cortar(&mut self, largo: u64) -> io::Result<()>;
+}
+
+impl Cortar for File {
+    fn cortar(&mut self, largo: u64) -> io::Result<()> {
+        self.set_len(largo)
+    }
+}
+
+impl Cortar for Cursor<Vec<u8>> {
+    fn cortar(&mut self, largo: u64) -> io::Result<()> {
+        self.get_mut().truncate(largo as usize);
+        Ok(())
+    }
+}
+
+fn main() -> io::Result<()> {
+    let mut c = Cursor::new(b"mar azul".to_vec());
+    c.cortar(3)?;
+    println!("{}", String::from_utf8_lossy(c.get_ref()));
+    Ok(())
+}
+```
+```salida
+mar
+```
+
+::: quiz `poner` devolvió `Ok`, pero no llamaste a `sync_data()`. Se va la luz. ¿Qué pasa con ese dato?
+- [ ] Está a salvo: `write_all` ya lo escribió en el disco
+- [x] Puede perderse: el sistema operativo quizá lo tenía todavía en memoria
+- [ ] Se pierde el archivo completo
+> `write` le entrega los bytes al sistema, que los escribe cuando le conviene. `sync_data` espera a que estén en el disco. Es lento, y por eso las bases de datos agrupan varias escrituras en una sola espera.
+:::
+
+::: reto Escribe `abrir`: rehace el mapa desde el archivo, se detiene en el primer registro inválido y corta ahí. Las pruebas cortan el archivo en **cada byte** y también dañan cada byte del último registro.
+```rust inicio
+use std::collections::HashMap;
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
+
+pub trait Cortar {
+    fn cortar(&mut self, largo: u64) -> io::Result<()>;
+}
+
+impl Cortar for Cursor<Vec<u8>> {
+    fn cortar(&mut self, largo: u64) -> io::Result<()> {
+        self.get_mut().truncate(largo as usize);
+        Ok(())
+    }
+}
+
+pub struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>,
+    fin: u64,
+}
+
+impl<A: Read + Write + Seek + Cortar> Almacen<A> {
+    pub fn abrir(mut archivo: A) -> io::Result<Self> {
+        todo!()
+    }
+
+    // Del paso 2.
+    fn agregar(&mut self, registro: &[u8]) -> io::Result<()> {
+        self.archivo.seek(SeekFrom::Start(self.fin))?;
+        self.archivo.write_all(registro)?;
+        self.fin += registro.len() as u64;
+        Ok(())
+    }
+
+    pub fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        self.agregar(&codificar(clave, Some(valor)))?;
+        self.mapa.insert(clave.to_vec(), (self.fin - valor.len() as u64, valor.len()));
+        Ok(())
+    }
+
+    pub fn borrar(&mut self, clave: &[u8]) -> io::Result<bool> {
+        if !self.mapa.contains_key(clave) {
+            return Ok(false);
+        }
+        self.agregar(&codificar(clave, None))?;
+        self.mapa.remove(clave);
+        Ok(true)
+    }
+
+    pub fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        let Some(&(pos, largo)) = self.mapa.get(clave) else {
+            return Ok(None);
+        };
+        let mut valor = vec![0; largo];
+        self.archivo.seek(SeekFrom::Start(pos))?;
+        self.archivo.read_exact(&mut valor)?;
+        Ok(Some(valor))
+    }
+}
+
+// Del paso 1.
+struct Registro<'a> {
+    clave: &'a [u8],
+    valor: Option<&'a [u8]>,
+    bytes: usize,
+}
+
+fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    let largo = |d: &[u8]| u32::try_from(d.len()).ok().filter(|n| *n != u32::MAX).expect("mide 4 GB o más");
+    let mut r = vec![0; 4];
+    r.extend(largo(clave).to_le_bytes());
+    r.extend(valor.map_or(u32::MAX, largo).to_le_bytes());
+    r.extend(clave);
+    r.extend(valor.unwrap_or_default());
+    let crc = crc32(&r[4..]);
+    r[..4].copy_from_slice(&crc.to_le_bytes());
+    r
+}
+
+fn decodificar(datos: &[u8]) -> Option<Registro<'_>> {
+    let (crc, resto) = datos.split_first_chunk()?;
+    let (largo_clave, resto) = resto.split_first_chunk()?;
+    let (largo_valor, resto) = resto.split_first_chunk()?;
+    let (clave, resto) = resto.split_at_checked(u32::from_le_bytes(*largo_clave) as usize)?;
+    let valor = match u32::from_le_bytes(*largo_valor) {
+        u32::MAX => None,
+        n => Some(resto.get(..n as usize)?),
+    };
+    let bytes = 12 + clave.len() + valor.map_or(0, <[u8]>::len);
+    let coincide = crc32(&datos[4..bytes]) == u32::from_le_bytes(*crc);
+    coincide.then_some(Registro { clave, valor, bytes })
+}
+```
+```rust solucion
+use std::collections::HashMap;
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
+
+pub trait Cortar {
+    fn cortar(&mut self, largo: u64) -> io::Result<()>;
+}
+
+impl Cortar for Cursor<Vec<u8>> {
+    fn cortar(&mut self, largo: u64) -> io::Result<()> {
+        self.get_mut().truncate(largo as usize);
+        Ok(())
+    }
+}
+
+pub struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>,
+    fin: u64,
+}
+
+impl<A: Read + Write + Seek + Cortar> Almacen<A> {
+    pub fn abrir(mut archivo: A) -> io::Result<Self> {
+        let mut datos = vec![];
+        archivo.seek(SeekFrom::Start(0))?;
+        archivo.read_to_end(&mut datos)?;
+
+        let mut mapa = HashMap::new();
+        let mut fin = 0;
+        while let Some(r) = decodificar(&datos[fin..]) {
+            fin += r.bytes;
+            match r.valor {
+                Some(v) => mapa.insert(r.clave.to_vec(), ((fin - v.len()) as u64, v.len())),
+                None => mapa.remove(r.clave),
+            };
+        }
+        if fin < datos.len() {
+            archivo.cortar(fin as u64)?;
+        }
+        Ok(Almacen { archivo, mapa, fin: fin as u64 })
+    }
+
+    // Del paso 2.
+    fn agregar(&mut self, registro: &[u8]) -> io::Result<()> {
+        self.archivo.seek(SeekFrom::Start(self.fin))?;
+        self.archivo.write_all(registro)?;
+        self.fin += registro.len() as u64;
+        Ok(())
+    }
+
+    pub fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        self.agregar(&codificar(clave, Some(valor)))?;
+        self.mapa.insert(clave.to_vec(), (self.fin - valor.len() as u64, valor.len()));
+        Ok(())
+    }
+
+    pub fn borrar(&mut self, clave: &[u8]) -> io::Result<bool> {
+        if !self.mapa.contains_key(clave) {
+            return Ok(false);
+        }
+        self.agregar(&codificar(clave, None))?;
+        self.mapa.remove(clave);
+        Ok(true)
+    }
+
+    pub fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        let Some(&(pos, largo)) = self.mapa.get(clave) else {
+            return Ok(None);
+        };
+        let mut valor = vec![0; largo];
+        self.archivo.seek(SeekFrom::Start(pos))?;
+        self.archivo.read_exact(&mut valor)?;
+        Ok(Some(valor))
+    }
+}
+
+// Del paso 1.
+struct Registro<'a> {
+    clave: &'a [u8],
+    valor: Option<&'a [u8]>,
+    bytes: usize,
+}
+
+fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    let largo = |d: &[u8]| u32::try_from(d.len()).ok().filter(|n| *n != u32::MAX).expect("mide 4 GB o más");
+    let mut r = vec![0; 4];
+    r.extend(largo(clave).to_le_bytes());
+    r.extend(valor.map_or(u32::MAX, largo).to_le_bytes());
+    r.extend(clave);
+    r.extend(valor.unwrap_or_default());
+    let crc = crc32(&r[4..]);
+    r[..4].copy_from_slice(&crc.to_le_bytes());
+    r
+}
+
+fn decodificar(datos: &[u8]) -> Option<Registro<'_>> {
+    let (crc, resto) = datos.split_first_chunk()?;
+    let (largo_clave, resto) = resto.split_first_chunk()?;
+    let (largo_valor, resto) = resto.split_first_chunk()?;
+    let (clave, resto) = resto.split_at_checked(u32::from_le_bytes(*largo_clave) as usize)?;
+    let valor = match u32::from_le_bytes(*largo_valor) {
+        u32::MAX => None,
+        n => Some(resto.get(..n as usize)?),
+    };
+    let bytes = 12 + clave.len() + valor.map_or(0, <[u8]>::len);
+    let coincide = crc32(&datos[4..bytes]) == u32::from_le_bytes(*crc);
+    coincide.then_some(Registro { clave, valor, bytes })
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn abrir(datos: &[u8]) -> Almacen<Cursor<Vec<u8>>> {
+        Almacen::abrir(Cursor::new(datos.to_vec())).unwrap()
+    }
+
+    #[test]
+    fn recuerda_al_volver_a_abrir() -> io::Result<()> {
+        let mut a = abrir(&[]);
+        a.poner(b"mar", b"azul")?;
+        a.poner(b"sol", b"rojo")?;
+        a.poner(b"mar", b"verde")?;
+        a.borrar(b"sol")?;
+        let mut b = abrir(a.archivo.get_ref());
+        assert_eq!((b.leer(b"mar")?, b.leer(b"sol")?), (Some(b"verde".to_vec()), None));
+        assert_eq!(b.fin, a.fin);
+        Ok(())
+    }
+
+    #[test]
+    fn cortado_en_cualquier_byte() -> io::Result<()> {
+        let uno = codificar(b"mar", Some(b"azul"));
+        let todo = [uno.clone(), codificar(b"mar", Some(b"verde"))].concat();
+        for corte in 0..todo.len() {
+            let mut a = abrir(&todo[..corte]);
+            let completo = corte >= uno.len();
+            assert_eq!(a.leer(b"mar")?, completo.then(|| b"azul".to_vec()), "corte {corte}");
+            assert_eq!(a.archivo.get_ref().len() as u64, a.fin, "falta cortar el archivo");
+            a.poner(b"sol", b"rojo")?; // y se puede seguir usando
+            assert_eq!(abrir(a.archivo.get_ref()).leer(b"sol")?, Some(b"rojo".to_vec()));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn el_ultimo_registro_danado() -> io::Result<()> {
+        let uno = codificar(b"mar", Some(b"azul"));
+        let todo = [uno.clone(), codificar(b"mar", Some(b"verde"))].concat();
+        for i in uno.len()..todo.len() {
+            let mut d = todo.clone();
+            d[i] ^= 0x40;
+            assert_eq!(abrir(&d).leer(b"mar")?, Some(b"azul".to_vec()), "byte {i}");
+        }
+        Ok(())
+    }
+}
+```
+? Lee todo a un `Vec<u8>` y repite `decodificar(&datos[fin..])` mientras dé `Some`, avanzando `fin`.
+? Un valor se inserta en el mapa con su posición, que es `fin - v.len()` después de avanzar. Un borrado se quita del mapa.
+? Al final, si `fin < datos.len()`, sobra basura: `archivo.cortar(fin as u64)?`.
+:::
+
+## kv-compactar | Paso 4: compactar y usarla | 30
+El archivo guarda todas las versiones de cada clave. Si cambias un contador un millón de veces, tienes un millón de registros y solo uno sirve. **Compactar** es copiar lo vigente a un archivo nuevo y cambiar uno por otro.
+
+El cambio tiene que ser todo o nada, incluso si se va la luz en medio:
+
+- **1.** Escribe todo en `datos.nuevo`. El original no se toca.
+- **2.** `sync_all()`: espera a que esté en el disco.
+- **3.** `fs::rename` pone el nuevo en lugar del viejo. En Linux y macOS es atómico: siempre existe uno de los dos, completo.
+- **4.** Sincroniza la carpeta, que es donde quedó anotado el cambio de nombre.
+
+Si el corte llega antes del paso 3, sigues con el original y sobra un archivo temporal.
+
+::: reto Escribe `compactar`: copia a `destino`, que está vacío, solo las claves vigentes, y devuelve el almacén nuevo listo para usar. El original debe quedar intacto.
+```rust inicio
+use std::collections::HashMap;
+use std::io::{self, Read, Seek, SeekFrom, Write};
+
+pub struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>,
+    fin: u64,
+}
+
+impl<A: Read + Write + Seek> Almacen<A> {
+    pub fn nuevo(archivo: A) -> Self {
+        Almacen { archivo, mapa: HashMap::new(), fin: 0 }
+    }
+
+    pub fn compactar(&mut self, destino: A) -> io::Result<Almacen<A>> {
+        todo!()
+    }
+
+    // Versión corta de los pasos anteriores, sin crc.
+    pub fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        let registro = [clave, b"=", valor, b"\n"].concat();
+        self.archivo.seek(SeekFrom::Start(self.fin))?;
+        self.archivo.write_all(&registro)?;
+        self.fin += registro.len() as u64;
+        self.mapa.insert(clave.to_vec(), (self.fin - 1 - valor.len() as u64, valor.len()));
+        Ok(())
+    }
+
+    pub fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        let Some(&(pos, largo)) = self.mapa.get(clave) else {
+            return Ok(None);
+        };
+        let mut valor = vec![0; largo];
+        self.archivo.seek(SeekFrom::Start(pos))?;
+        self.archivo.read_exact(&mut valor)?;
+        Ok(Some(valor))
+    }
+}
+```
+```rust solucion
+use std::collections::HashMap;
+use std::io::{self, Read, Seek, SeekFrom, Write};
+
+pub struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>,
+    fin: u64,
+}
+
+impl<A: Read + Write + Seek> Almacen<A> {
+    pub fn nuevo(archivo: A) -> Self {
+        Almacen { archivo, mapa: HashMap::new(), fin: 0 }
+    }
+
+    pub fn compactar(&mut self, destino: A) -> io::Result<Almacen<A>> {
+        let mut nuevo = Almacen::nuevo(destino);
+        // Se copian las claves porque leer necesita &mut self.
+        let claves: Vec<_> = self.mapa.keys().cloned().collect();
+        for clave in claves {
+            if let Some(valor) = self.leer(&clave)? {
+                nuevo.poner(&clave, &valor)?;
+            }
+        }
+        Ok(nuevo)
+    }
+
+    // Versión corta de los pasos anteriores, sin crc.
+    pub fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        let registro = [clave, b"=", valor, b"\n"].concat();
+        self.archivo.seek(SeekFrom::Start(self.fin))?;
+        self.archivo.write_all(&registro)?;
+        self.fin += registro.len() as u64;
+        self.mapa.insert(clave.to_vec(), (self.fin - 1 - valor.len() as u64, valor.len()));
+        Ok(())
+    }
+
+    pub fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        let Some(&(pos, largo)) = self.mapa.get(clave) else {
+            return Ok(None);
+        };
+        let mut valor = vec![0; largo];
+        self.archivo.seek(SeekFrom::Start(pos))?;
+        self.archivo.read_exact(&mut valor)?;
+        Ok(Some(valor))
+    }
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn solo_queda_lo_vigente() -> io::Result<()> {
+        let mut a = Almacen::nuevo(Cursor::new(vec![]));
+        for n in 0..1000 {
+            a.poner(b"visitas", n.to_string().as_bytes())?;
+        }
+        a.poner(b"mar", b"azul")?;
+        let antes = a.archivo.get_ref().clone();
+
+        let mut b = a.compactar(Cursor::new(vec![]))?;
+        assert_eq!(b.leer(b"visitas")?, Some(b"999".to_vec()));
+        assert_eq!(b.leer(b"mar")?, Some(b"azul".to_vec()));
+        assert_eq!(b.archivo.get_ref().len(), "visitas=999\nmar=azul\n".len());
+        assert_eq!(*a.archivo.get_ref(), antes, "el original no se toca");
+
+        b.poner(b"mar", b"verde")?; // el nuevo queda listo para usar
+        assert_eq!(b.leer(b"mar")?, Some(b"verde".to_vec()));
+        assert_eq!(a.leer(b"mar")?, Some(b"azul".to_vec()));
+        Ok(())
+    }
+
+    #[test]
+    fn vacio() -> io::Result<()> {
+        let mut a = Almacen::nuevo(Cursor::new(vec![]));
+        assert!(a.compactar(Cursor::new(vec![]))?.archivo.get_ref().is_empty());
+        Ok(())
+    }
+}
+```
+? Crea el almacén con `Almacen::nuevo(destino)` y reutiliza `poner` y `leer`. No hay que copiar bytes a mano.
+? Recorrer `self.mapa` mientras llamas a `self.leer` no compila: serían dos préstamos a la vez. Copia antes las claves a un `Vec`.
+:::
+
+### La base de datos completa
+Con todo junto queda un programa de terminal que puedes usar de verdad:
+
+```consola
+$ kv datos poner mar azul
+$ kv datos leer mar
+azul
+$ kv datos borrar mar
+$ kv datos compactar
+```
+
+Sin argumentos hace una demostración en memoria: escribe dos versiones, simula un corte a mitad de la segunda y vuelve a abrir.
+
+```rust
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
+use std::path::Path;
+
+/// Lo que un almacén necesita de su archivo, además de leer y escribir.
+trait Disco: Read + Write + Seek {
+    fn cortar(&mut self, largo: u64) -> io::Result<()>;
+    fn sincronizar(&mut self) -> io::Result<()>;
+}
+
+impl Disco for File {
+    fn cortar(&mut self, largo: u64) -> io::Result<()> {
+        self.set_len(largo)
+    }
+    fn sincronizar(&mut self) -> io::Result<()> {
+        self.sync_data()
+    }
+}
+
+impl Disco for Cursor<Vec<u8>> {
+    fn cortar(&mut self, largo: u64) -> io::Result<()> {
+        self.get_mut().truncate(largo as usize);
+        Ok(())
+    }
+    fn sincronizar(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+struct Registro<'a> {
+    clave: &'a [u8],
+    valor: Option<&'a [u8]>,
+    bytes: usize,
+}
+
+fn crc32(datos: &[u8]) -> u32 {
+    !datos.iter().fold(!0, |crc, &b| {
+        (0..8).fold(crc ^ u32::from(b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 })
+    })
+}
+
+fn codificar(clave: &[u8], valor: Option<&[u8]>) -> Vec<u8> {
+    let largo = |d: &[u8]| u32::try_from(d.len()).ok().filter(|n| *n != u32::MAX).expect("mide 4 GB o más");
+    let mut r = vec![0; 4];
+    r.extend(largo(clave).to_le_bytes());
+    r.extend(valor.map_or(u32::MAX, largo).to_le_bytes());
+    r.extend(clave);
+    r.extend(valor.unwrap_or_default());
+    let crc = crc32(&r[4..]);
+    r[..4].copy_from_slice(&crc.to_le_bytes());
+    r
+}
+
+fn decodificar(datos: &[u8]) -> Option<Registro<'_>> {
+    let (crc, resto) = datos.split_first_chunk()?;
+    let (largo_clave, resto) = resto.split_first_chunk()?;
+    let (largo_valor, resto) = resto.split_first_chunk()?;
+    let (clave, resto) = resto.split_at_checked(u32::from_le_bytes(*largo_clave) as usize)?;
+    let valor = match u32::from_le_bytes(*largo_valor) {
+        u32::MAX => None,
+        n => Some(resto.get(..n as usize)?),
+    };
+    let bytes = 12 + clave.len() + valor.map_or(0, <[u8]>::len);
+    let coincide = crc32(&datos[4..bytes]) == u32::from_le_bytes(*crc);
+    coincide.then_some(Registro { clave, valor, bytes })
+}
+
+struct Almacen<A> {
+    archivo: A,
+    mapa: HashMap<Vec<u8>, (u64, usize)>,
+    fin: u64,
+}
+
+impl<A: Disco> Almacen<A> {
+    fn abrir(mut archivo: A) -> io::Result<Self> {
+        let mut datos = vec![];
+        archivo.seek(SeekFrom::Start(0))?;
+        archivo.read_to_end(&mut datos)?;
+        let mut mapa = HashMap::new();
+        let mut fin = 0;
+        while let Some(r) = decodificar(&datos[fin..]) {
+            fin += r.bytes;
+            match r.valor {
+                Some(v) => mapa.insert(r.clave.to_vec(), ((fin - v.len()) as u64, v.len())),
+                None => mapa.remove(r.clave),
+            };
+        }
+        if fin < datos.len() {
+            eprintln!("aviso: descarté {} bytes incompletos", datos.len() - fin);
+            archivo.cortar(fin as u64)?;
+        }
+        Ok(Almacen { archivo, mapa, fin: fin as u64 })
+    }
+
+    fn agregar(&mut self, registro: &[u8]) -> io::Result<()> {
+        self.archivo.seek(SeekFrom::Start(self.fin))?;
+        self.archivo.write_all(registro)?;
+        self.fin += registro.len() as u64;
+        Ok(())
+    }
+
+    fn poner(&mut self, clave: &[u8], valor: &[u8]) -> io::Result<()> {
+        self.agregar(&codificar(clave, Some(valor)))?;
+        self.mapa.insert(clave.to_vec(), (self.fin - valor.len() as u64, valor.len()));
+        Ok(())
+    }
+
+    fn borrar(&mut self, clave: &[u8]) -> io::Result<bool> {
+        if !self.mapa.contains_key(clave) {
+            return Ok(false);
+        }
+        self.agregar(&codificar(clave, None))?;
+        self.mapa.remove(clave);
+        Ok(true)
+    }
+
+    fn leer(&mut self, clave: &[u8]) -> io::Result<Option<Vec<u8>>> {
+        let Some(&(pos, largo)) = self.mapa.get(clave) else {
+            return Ok(None);
+        };
+        let mut valor = vec![0; largo];
+        self.archivo.seek(SeekFrom::Start(pos))?;
+        self.archivo.read_exact(&mut valor)?;
+        Ok(Some(valor))
+    }
+
+    fn compactar(&mut self, destino: A) -> io::Result<Almacen<A>> {
+        let mut nuevo = Almacen { archivo: destino, mapa: HashMap::new(), fin: 0 };
+        let claves: Vec<_> = self.mapa.keys().cloned().collect();
+        for clave in claves {
+            if let Some(valor) = self.leer(&clave)? {
+                nuevo.poner(&clave, &valor)?;
+            }
+        }
+        nuevo.archivo.sincronizar()?;
+        Ok(nuevo)
+    }
+}
+
+fn compactar_archivo(mut db: Almacen<File>, ruta: &str) -> io::Result<()> {
+    let temporal = format!("{ruta}.nuevo");
+    let destino = File::options().read(true).write(true).create(true).truncate(true).open(&temporal)?;
+    let nuevo = db.compactar(destino)?;
+    println!("de {} a {} bytes", db.fin, nuevo.fin);
+    drop((db, nuevo)); // Windows no reemplaza archivos abiertos
+    fs::rename(&temporal, ruta)?;
+    #[cfg(unix)]
+    if let Some(carpeta) = fs::canonicalize(ruta)?.parent().map(Path::to_path_buf) {
+        File::open(carpeta)?.sync_all()?;
+    }
+    Ok(())
+}
+
+fn demostracion() -> io::Result<()> {
+    let mut db = Almacen::abrir(Cursor::new(vec![]))?;
+    db.poner(b"mar", b"azul")?;
+    db.poner(b"mar", b"verde")?;
+    let mut disco = db.archivo.into_inner();
+    disco.truncate(disco.len() - 3); // se fue la luz
+    let mut db = Almacen::abrir(Cursor::new(disco))?;
+    let valor = db.leer(b"mar")?.unwrap_or_default();
+    println!("después del corte: mar = {}", String::from_utf8_lossy(&valor));
+    Ok(())
+}
+
+fn main() -> io::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [ruta, orden, resto @ ..] = &args[..] else {
+        return demostracion();
+    };
+    let archivo = File::options().read(true).write(true).create(true).truncate(false).open(ruta)?;
+    let mut db = Almacen::abrir(archivo)?;
+    match (orden.as_str(), resto) {
+        ("poner", [clave, valor]) => db.poner(clave.as_bytes(), valor.as_bytes())?,
+        ("borrar", [clave]) => {
+            if !db.borrar(clave.as_bytes())? {
+                println!("no existe");
+            }
+        }
+        ("leer", [clave]) => match db.leer(clave.as_bytes())? {
+            Some(v) => println!("{}", String::from_utf8_lossy(&v)),
+            None => println!("no existe"),
+        },
+        ("compactar", []) => return compactar_archivo(db, ruta),
+        _ => eprintln!("uso: kv ARCHIVO poner|leer|borrar|compactar [CLAVE] [VALOR]"),
+    }
+    db.archivo.sincronizar()
+}
+```
+```salida
+después del corte: mar = azul
+```
+
+La segunda escritura se perdió, pero la primera sigue intacta. Eso es lo que promete una base de datos: nunca un dato a medias.
+
+### Hazlo crecer
+- **Protégela de ti.** Dos programas escribiendo a la vez dañan el archivo. `File::try_lock` permite que solo entre uno.
+- **Mide la durabilidad.** Escribe mil claves sincronizando cada una, y después de a cien. La diferencia sorprende.
+- **Muchos lectores.** Con `RwLock`, o abriendo el archivo una vez por hilo.
+- **Archivos enormes.** `abrir` carga todo en memoria. Léelo por partes con `BufReader`.
+- **Un servidor.** Con Tokio, atiende por TCP unas pocas órdenes del protocolo de Redis.
 
 ## proyecto-lenguaje | Tu propio lenguaje | 60
 Un intérprete junta enums, `match`, recursión, errores con posición y rendimiento. Las piezas en orden:

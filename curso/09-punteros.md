@@ -153,7 +153,7 @@ fn ultimo_en_entrar_primero_en_salir() {
 ? Extra: prueba con un millón de elementos. Sin un `Drop` propio, liberar la lista es recursivo y agota la pila de memoria.
 :::
 
-## rc | Rc y Weak: varios dueños | 8
+## rc | Rc y Weak: varios dueños | 17
 A veces un dato no tiene un único dueño natural. En un grafo, varios nodos señalan al mismo. `Rc<T>` (*reference counted*) lleva la cuenta de cuántos dueños hay y libera el dato cuando llega a cero:
 
 ```rust
@@ -236,7 +236,103 @@ true
 > El padre es el dueño de sus hijos. Si ambos usaran `Weak`, nadie sería dueño y todo se liberaría de inmediato.
 :::
 
-## refcell | Mutabilidad interior | 8
+::: reto Un hilo de comentarios donde cada respuesta conoce a quién responde. Completa `responder`, `profundidad` (0 para el primero) y `total` (el comentario más todo lo que cuelga de él). No debe perderse memoria.
+```rust inicio
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+pub struct Comentario {
+    pub texto: String,
+    padre: Weak<Comentario>,
+    respuestas: RefCell<Vec<Rc<Comentario>>>,
+}
+
+pub fn publicar(texto: &str) -> Rc<Comentario> {
+    Rc::new(Comentario { texto: texto.into(), padre: Weak::new(), respuestas: RefCell::default() })
+}
+
+/// Crea la respuesta, la guarda en `a` y la devuelve.
+pub fn responder(a: &Rc<Comentario>, texto: &str) -> Rc<Comentario> {
+    todo!()
+}
+
+impl Comentario {
+    pub fn profundidad(&self) -> usize {
+        todo!()
+    }
+
+    pub fn total(&self) -> usize {
+        todo!()
+    }
+}
+```
+```rust solucion
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+pub struct Comentario {
+    pub texto: String,
+    padre: Weak<Comentario>,
+    respuestas: RefCell<Vec<Rc<Comentario>>>,
+}
+
+pub fn publicar(texto: &str) -> Rc<Comentario> {
+    Rc::new(Comentario { texto: texto.into(), padre: Weak::new(), respuestas: RefCell::default() })
+}
+
+/// Crea la respuesta, la guarda en `a` y la devuelve.
+pub fn responder(a: &Rc<Comentario>, texto: &str) -> Rc<Comentario> {
+    let nueva = Rc::new(Comentario {
+        texto: texto.into(),
+        padre: Rc::downgrade(a),
+        respuestas: RefCell::default(),
+    });
+    a.respuestas.borrow_mut().push(Rc::clone(&nueva));
+    nueva
+}
+
+impl Comentario {
+    pub fn profundidad(&self) -> usize {
+        match self.padre.upgrade() {
+            Some(p) => 1 + p.profundidad(),
+            None => 0,
+        }
+    }
+
+    pub fn total(&self) -> usize {
+        1 + self.respuestas.borrow().iter().map(|r| r.total()).sum::<usize>()
+    }
+}
+```
+```rust pruebas
+#[test]
+fn cuenta_y_mide() {
+    let a = publicar("¿Rust o C?");
+    let b = responder(&a, "Rust");
+    let c = responder(&b, "¿Por qué?");
+    responder(&a, "Los dos");
+    assert_eq!((a.profundidad(), b.profundidad(), c.profundidad()), (0, 1, 2));
+    assert_eq!((a.total(), b.total(), c.total()), (4, 2, 1));
+}
+
+#[test]
+fn se_libera_todo() {
+    let a = publicar("hola");
+    let b = responder(&a, "hola");
+    assert_eq!(Rc::strong_count(&a), 1, "la respuesta no debe ser dueña de su padre");
+    let testigo = Rc::downgrade(&b);
+    drop(b);
+    assert!(testigo.upgrade().is_some(), "el padre sí es dueño de sus respuestas");
+    drop(a);
+    assert!(testigo.upgrade().is_none());
+}
+```
+? El padre de la respuesta es `Rc::downgrade(a)`: lo señala sin ser su dueño.
+? Guarda una copia con `Rc::clone(&nueva)` en `a.respuestas.borrow_mut()` y devuelve la original.
+? `profundidad` y `total` son recursivas. Una sube por `padre.upgrade()` y la otra baja por `respuestas.borrow()`.
+:::
+
+## refcell | Mutabilidad interior | 16
 La regla de «muchos lectores o un escritor» se revisa al compilar. `RefCell<T>` la revisa **al ejecutar**, y te deja modificar algo a través de una referencia `&`:
 
 ```rust
@@ -335,7 +431,84 @@ fn main() {
 > `Cell` basta porque el contador es `Copy`. No hay préstamos y por lo tanto no puede fallar.
 :::
 
-## drop-deref | Drop, Deref y Cow | 8
+::: reto `Memoria` envuelve una función lenta y recuerda sus resultados. `valor` recibe `&self` y solo llama a la función la primera vez que ve cada número. `calculos` dice cuántas veces la llamó de verdad.
+```rust inicio
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+
+pub struct Memoria<F> {
+    f: F,
+    guardados: RefCell<HashMap<u64, u64>>,
+    calculos: Cell<u32>,
+}
+
+impl<F: Fn(u64) -> u64> Memoria<F> {
+    pub fn nueva(f: F) -> Self {
+        Memoria { f, guardados: RefCell::default(), calculos: Cell::new(0) }
+    }
+
+    pub fn valor(&self, n: u64) -> u64 {
+        todo!()
+    }
+
+    pub fn calculos(&self) -> u32 {
+        todo!()
+    }
+}
+```
+```rust solucion
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+
+pub struct Memoria<F> {
+    f: F,
+    guardados: RefCell<HashMap<u64, u64>>,
+    calculos: Cell<u32>,
+}
+
+impl<F: Fn(u64) -> u64> Memoria<F> {
+    pub fn nueva(f: F) -> Self {
+        Memoria { f, guardados: RefCell::default(), calculos: Cell::new(0) }
+    }
+
+    pub fn valor(&self, n: u64) -> u64 {
+        let guardado = self.guardados.borrow().get(&n).copied();
+        if let Some(v) = guardado {
+            return v;
+        }
+        let v = (self.f)(n); // sin ningún préstamo activo
+        self.calculos.set(self.calculos.get() + 1);
+        self.guardados.borrow_mut().insert(n, v);
+        v
+    }
+
+    pub fn calculos(&self) -> u32 {
+        self.calculos.get()
+    }
+}
+```
+```rust pruebas
+#[test]
+fn solo_calcula_una_vez() {
+    let m = Memoria::nueva(|n| n * n);
+    assert_eq!((m.valor(4), m.valor(4), m.valor(5), m.valor(4)), (16, 16, 25, 16));
+    assert_eq!(m.calculos(), 2);
+}
+
+#[test]
+fn cada_una_recuerda_lo_suyo() {
+    let doble = Memoria::nueva(|n| n * 2);
+    let triple = Memoria::nueva(|n| n * 3);
+    assert_eq!((doble.valor(3), triple.valor(3)), (6, 9));
+    assert_eq!((doble.calculos(), triple.calculos()), (1, 1));
+}
+```
+? `self.guardados.borrow().get(&n).copied()` te da un `Option<u64>` y suelta el préstamo en esa misma línea.
+? Para llamar a una función guardada en un campo se escribe `(self.f)(n)`.
+? Si sigues leyendo cuando pides `borrow_mut()`, hay un panic. Guarda el resultado al final.
+:::
+
+## drop-deref | Drop, Deref y Cow | 15
 `Drop` corre cuando un valor sale de su bloque. Es la base de un patrón muy potente: **adquirir un recurso es crear un valor, y soltarlo es dejarlo morir** (RAII).
 
 ```rust
@@ -423,4 +596,86 @@ fn main() {
 - [x] Cuando casi siempre puedes devolver lo mismo que entró y solo a veces hay que cambiarlo
 - [ ] Cuando el texto es muy largo
 > Si siempre construyes un texto nuevo, devuelve `String`. Si nunca lo cambias, `&str`.
+:::
+
+::: reto `AlSalir` guarda una acción y la ejecuta cuando muere, pase lo que pase. Con `cancelar` se va sin ejecutarla. Es el patrón que usan los programas para limpiar archivos temporales.
+```rust inicio
+pub struct AlSalir<F: FnOnce()> {
+    accion: Option<F>,
+}
+
+impl<F: FnOnce()> AlSalir<F> {
+    pub fn nueva(accion: F) -> Self {
+        todo!()
+    }
+
+    pub fn cancelar(mut self) {
+        todo!()
+    }
+}
+
+// impl Drop
+```
+```rust solucion
+pub struct AlSalir<F: FnOnce()> {
+    accion: Option<F>,
+}
+
+impl<F: FnOnce()> AlSalir<F> {
+    pub fn nueva(accion: F) -> Self {
+        AlSalir { accion: Some(accion) }
+    }
+
+    pub fn cancelar(mut self) {
+        self.accion = None; // al terminar esta función, self muere sin acción
+    }
+}
+
+impl<F: FnOnce()> Drop for AlSalir<F> {
+    fn drop(&mut self) {
+        if let Some(accion) = self.accion.take() {
+            accion();
+        }
+    }
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[test]
+    fn corre_al_final() {
+        let diario = RefCell::new(vec![]);
+        {
+            let _limpieza = AlSalir::nueva(|| diario.borrow_mut().push("limpio"));
+            diario.borrow_mut().push("trabajo");
+        }
+        assert_eq!(*diario.borrow(), ["trabajo", "limpio"]);
+    }
+
+    #[test]
+    fn corre_aunque_salgas_antes() {
+        let veces = RefCell::new(0);
+        let leer = |texto: &str| -> Option<i32> {
+            let _limpieza = AlSalir::nueva(|| *veces.borrow_mut() += 1);
+            let n = texto.parse().ok()?; // con una letra, sale por aquí
+            Some(n)
+        };
+        assert_eq!((leer("5").is_some(), leer("x").is_some()), (true, false));
+        assert_eq!(*veces.borrow(), 2);
+    }
+
+    #[test]
+    fn cancelada_no_corre() {
+        let veces = RefCell::new(0);
+        AlSalir::nueva(|| *veces.borrow_mut() += 1).cancelar();
+        assert_eq!(*veces.borrow(), 0);
+    }
+}
+```
+? Llamar a un `FnOnce` lo consume, y `drop` solo te da `&mut self`. Por eso la acción está en un `Option`.
+? `self.accion.take()` saca la acción y deja `None`.
+? `cancelar` recibe `self`: basta con dejar la acción en `None` y dejarlo morir.
 :::

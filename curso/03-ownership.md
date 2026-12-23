@@ -42,7 +42,7 @@ La ficha ocupa 24 bytes
 > No hay costo al ejecutar ni nada que recordar. Lo que sí hay es una regla que cumplir, y es la siguiente lección.
 :::
 
-## mover | Cada dato tiene un dueño | 9
+## mover | Cada dato tiene un dueño | 15
 Las tres reglas del ownership:
 
 - Cada valor tiene un **dueño**: una variable.
@@ -123,7 +123,42 @@ fn main() {
 > `s` entra a la función, cambia y sale de nuevo. La variable nueva tapa a la que se movió.
 :::
 
-## copiar-clonar | Copiar y clonar | 6
+::: reto Este código pierde la carta: `firmar` se queda con ella y `escribir` la quiere usar después. Arréglalo sin tocar `firmar`.
+```rust inicio nocompila
+fn firmar(mut carta: String) -> String {
+    carta.push_str(" Con cariño, Ana");
+    carta
+}
+
+pub fn escribir() -> String {
+    let carta = String::from("Nos vemos en el mar.");
+    firmar(carta);
+    carta
+}
+```
+```rust solucion
+fn firmar(mut carta: String) -> String {
+    carta.push_str(" Con cariño, Ana");
+    carta
+}
+
+pub fn escribir() -> String {
+    let carta = String::from("Nos vemos en el mar.");
+    firmar(carta)
+}
+```
+```rust pruebas
+#[test]
+fn la_carta_llega_firmada() {
+    assert_eq!(escribir(), "Nos vemos en el mar. Con cariño, Ana");
+}
+```
+? Lee el error: dice en qué línea se movió `carta` y en cuál la intentas usar.
+? `firmar` te devuelve la carta. ¿Quién está guardando ese resultado?
+? Sirve `let carta = firmar(carta);`, o dejar `firmar(carta)` como última línea, sin punto y coma.
+:::
+
+## copiar-clonar | Copiar y clonar | 11
 Con números no pasa lo de la lección anterior:
 
 ```rust
@@ -183,7 +218,33 @@ fn main() {
 > `i32` es `Copy`: la función trabajó con su propia copia y `x` quedó intacta.
 :::
 
-## prestar | Prestar con referencias | 9
+::: reto Recibe un texto y devuelve una tupla: primero el original sin cambios y después una copia con `!` al final.
+```rust inicio
+pub fn original_y_grito(texto: String) -> (String, String) {
+    todo!()
+}
+```
+```rust solucion
+pub fn original_y_grito(texto: String) -> (String, String) {
+    let mut grito = texto.clone();
+    grito.push('!');
+    (texto, grito)
+}
+```
+```rust pruebas
+#[test]
+fn son_dos_textos_distintos() {
+    let (original, grito) = original_y_grito(String::from("Tierra a la vista"));
+    assert_eq!(original, "Tierra a la vista");
+    assert_eq!(grito, "Tierra a la vista!");
+}
+```
+? Necesitas dos textos con dueño propio, así que aquí sí toca clonar.
+? La copia va a cambiar: declárala con `let mut`.
+? Clona antes de mover: cuando pongas `texto` en la tupla ya no podrás usarlo.
+:::
+
+## prestar | Prestar con referencias | 15
 Muchas veces una función solo quiere *mirar* un dato, no quedarse con él. Para eso está la **referencia**, `&`: un préstamo.
 
 ```rust
@@ -257,7 +318,33 @@ fn main() {
 > Un préstamo no cambia de dueño, y solo el dueño libera.
 :::
 
-## prestar-mutable | Prestar para modificar | 9
+::: reto `caben` dice si dos textos, separados por un espacio, miden `limite` bytes o menos. Su firma se queda con los textos y las pruebas los necesitan después. Cambia la firma para que solo los preste y completa el cuerpo.
+```rust inicio nocompila
+pub fn caben(a: String, b: String, limite: usize) -> bool {
+    todo!()
+}
+```
+```rust solucion
+pub fn caben(a: &String, b: &String, limite: usize) -> bool {
+    a.len() + 1 + b.len() <= limite
+}
+```
+```rust pruebas
+#[test]
+fn mide_y_no_se_queda_con_nada() {
+    let a = String::from("mar");
+    let b = String::from("azul");
+    assert!(caben(&a, &b, 8));
+    assert!(!caben(&a, &b, 7));
+    assert_eq!(a + &b, "marazul"); // siguen siendo nuestros
+}
+```
+? Las pruebas llaman con `&a` y `&b`. ¿Qué tipo tiene una referencia a un `String`?
+? Suma los dos largos y uno más por el espacio.
+? Una comparación ya es un `bool`: puede ser la última línea.
+:::
+
+## prestar-mutable | Prestar para modificar | 16
 `&mut` presta un dato con permiso de cambiarlo:
 
 ```rust
@@ -348,6 +435,44 @@ fn main() {
 > `*n` es el valor al que apunta la referencia. Con números hay que escribir el asterisco para operar sobre él.
 :::
 
+::: reto Pasa dinero de una cuenta a otra. Si no alcanza, no toques nada y devuelve `false`. Si alcanza, mueve el monto y devuelve `true`.
+```rust inicio
+pub fn transferir(desde: &mut u32, hacia: &mut u32, monto: u32) -> bool {
+    todo!()
+}
+```
+```rust solucion
+pub fn transferir(desde: &mut u32, hacia: &mut u32, monto: u32) -> bool {
+    if *desde < monto {
+        return false;
+    }
+    *desde -= monto;
+    *hacia += monto;
+    true
+}
+```
+```rust pruebas
+#[test]
+fn alcanza() {
+    let mut ana = 100;
+    let mut beto = 20;
+    assert!(transferir(&mut ana, &mut beto, 100));
+    assert_eq!((ana, beto), (0, 120));
+}
+
+#[test]
+fn no_alcanza() {
+    let mut ana = 100;
+    let mut beto = 20;
+    assert!(!transferir(&mut ana, &mut beto, 101));
+    assert_eq!((ana, beto), (100, 20));
+}
+```
+? `desde` es una referencia. El número está en `*desde`.
+? Revisa primero y sal con `return false;`. Así el resto queda sin sangría.
+? Un `u32` no puede ser negativo: si restas antes de revisar, el programa se detiene con un panic.
+:::
+
 ## slices | Trozos: slices y &str | 9
 Un **slice** es un préstamo de una parte de una colección. No copia: guarda una dirección y un largo.
 
@@ -388,7 +513,7 @@ hola
 Rust
 ```
 
-No te preocupes por el `match`: llega en el próximo módulo. Lo importante es que la función recibe `&str` y sirve para ambos tipos de texto, porque `&String` se convierte en `&str` automáticamente.
+No te preocupes por el `match`: lo verás al empezar el nivel 2. Lo importante es que la función recibe `&str` y sirve para ambos tipos de texto, porque `&String` se convierte en `&str` automáticamente.
 
 > Regla práctica: recibe `&str` y `&[T]` en tus funciones; guarda `String` y `Vec<T>` en tus datos.
 

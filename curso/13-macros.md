@@ -197,7 +197,7 @@ El costo es real: `syn` tarda en compilar y cada macro se ejecuta en cada compil
 > Con `syn::Error::new_spanned(...)` el mensaje aparece subrayando el código de quien la usó.
 :::
 
-## const | const fn y const generics | 9
+## const | const fn y const generics | 17
 Una `const fn` puede ejecutarse **mientras se compila**. El resultado queda grabado en el programa:
 
 ```rust
@@ -298,4 +298,56 @@ fn main() {
 }
 ```
 > `N` se deduce del argumento, igual que un tipo genérico.
+:::
+
+::: reto Escribe `fnv1a`, una función de hash sencilla que se pueda ejecutar **al compilar**. Empieza en `0x811c9dc5`. Por cada byte: primero `^` con el byte y después multiplica por `0x01000193`, dando la vuelta si se pasa.
+```rust inicio nocompila
+pub fn fnv1a(texto: &str) -> u32 {
+    todo!()
+}
+```
+```rust solucion
+pub const fn fnv1a(texto: &str) -> u32 {
+    let bytes = texto.as_bytes();
+    let mut h = 0x811c_9dc5_u32;
+    let mut i = 0;
+    while i < bytes.len() {
+        h = (h ^ bytes[i] as u32).wrapping_mul(0x0100_0193);
+        i += 1;
+    }
+    h
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    // Estas constantes obligan a calcularlo al compilar.
+    const VACIO: u32 = fnv1a("");
+    const FOOBAR: u32 = fnv1a("foobar");
+    const INICIAR: u32 = fnv1a("iniciar");
+    const PARAR: u32 = fnv1a("parar");
+
+    #[test]
+    fn valores_conocidos() {
+        assert_eq!(VACIO, 0x811c9dc5);
+        assert_eq!(fnv1a("a"), 0xe40c292c);
+        assert_eq!(FOOBAR, 0xbf9cf968);
+    }
+
+    #[test]
+    fn sirve_en_un_match() {
+        let orden = |t: &str| match fnv1a(t) {
+            INICIAR => 1,
+            PARAR => 2,
+            _ => 0,
+        };
+        assert_eq!((orden("iniciar"), orden("parar"), orden("nada")), (1, 2, 0));
+    }
+}
+```
+? Para usarla en una constante, la función tiene que ser `const fn`.
+? `for` no está permitido ahí. Recorre `texto.as_bytes()` con `while` y un índice.
+? Tampoco sirve `u32::from`. Convierte con `as u32` y multiplica con `wrapping_mul`.
 :::

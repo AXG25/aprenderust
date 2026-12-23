@@ -1,6 +1,6 @@
 # Unsafe y FFI | 4 | Lo que el compilador no puede verificar, y cómo hacerte responsable.
 
-## superpoderes | Qué permite unsafe | 9
+## superpoderes | Qué permite unsafe | 17
 `unsafe` no apaga al compilador. El ownership y los tipos siguen vigentes. Solo te deja hacer cinco cosas más:
 
 - Leer o escribir a través de un puntero crudo (`*const T`, `*mut T`).
@@ -66,6 +66,47 @@ La costumbre es firme: cada bloque lleva un comentario `// SAFETY:` que explica 
 - [ ] Imprimir la dirección de un puntero
 - [x] Leer el valor al que apunta un `*const i32`
 > El peligro está en desreferenciarlo.
+:::
+
+::: reto Escribe `dos_mut`: dos referencias mutables a posiciones distintas de la misma lista. El compilador no puede ver que son distintas, así que lo compruebas tú. Si son iguales o alguna se sale, `None`. Escribe el comentario `// SAFETY:`.
+```rust inicio
+pub fn dos_mut<T>(v: &mut [T], i: usize, j: usize) -> Option<(&mut T, &mut T)> {
+    todo!()
+}
+```
+```rust solucion
+pub fn dos_mut<T>(v: &mut [T], i: usize, j: usize) -> Option<(&mut T, &mut T)> {
+    if i == j || i >= v.len() || j >= v.len() {
+        return None;
+    }
+    let p = v.as_mut_ptr();
+    // SAFETY: i y j están dentro del rango y son distintos, así que las dos
+    // referencias no se pisan. Ambas viven lo que vive el préstamo de v.
+    unsafe { Some((&mut *p.add(i), &mut *p.add(j))) }
+}
+```
+```rust pruebas
+#[test]
+fn intercambia() {
+    let mut v = vec![String::from("a"), String::from("b"), String::from("c")];
+    let (x, y) = dos_mut(&mut v, 2, 0).unwrap();
+    std::mem::swap(x, y);
+    y.push('!');
+    assert_eq!(v, ["c!", "b", "a"]);
+}
+
+#[test]
+fn rechaza_lo_peligroso() {
+    let mut v = [1, 2, 3];
+    assert!(dos_mut(&mut v, 1, 1).is_none());
+    assert!(dos_mut(&mut v, 0, 3).is_none());
+    assert!(dos_mut(&mut v, usize::MAX, 0).is_none());
+    assert!(dos_mut::<i32>(&mut [], 0, 1).is_none());
+}
+```
+? Primero las tres revisiones. Son las que hacen correcto el `unsafe`.
+? Pide el puntero una sola vez con `as_mut_ptr()` y avanza con `p.add(i)`.
+? La librería estándar ya lo trae como `v.get_disjoint_mut([i, j])`. Aquí lo escribes para entender qué revisa.
 :::
 
 ## ub | Comportamiento indefinido | 10
@@ -376,7 +417,7 @@ fn libera_cada_uno_una_vez() {
 ? `self.datos[i..self.len].rotate_left(1)` corre los elementos sin más `unsafe`.
 :::
 
-## ffi | Hablar con C | 9
+## ffi | Hablar con C | 16
 FFI (*foreign function interface*) permite llamar código de otros lenguajes. El idioma común es el de C:
 
 ```rust
@@ -453,7 +494,65 @@ En la práctica no escribes las firmas a mano. `bindgen` las genera desde un `.h
 > Un valor fuera de las variantes es UB instantáneo. La frontera es el lugar para validar.
 :::
 
-## layout | Cómo se ven los datos en memoria | 9
+::: reto Un programa en C te entrega un texto. Escribe `texto_de_c`: si el puntero es nulo, `None`. Si no, un `String` propio. Los bytes que no sean UTF-8 válido se cambian por `�` en lugar de fallar.
+```rust inicio
+use std::ffi::{CStr, c_char};
+
+/// # Safety
+/// `p` debe ser nulo o apuntar a un texto terminado en cero que siga vivo.
+pub unsafe fn texto_de_c(p: *const c_char) -> Option<String> {
+    todo!()
+}
+```
+```rust solucion
+use std::ffi::{CStr, c_char};
+
+/// # Safety
+/// `p` debe ser nulo o apuntar a un texto terminado en cero que siga vivo.
+pub unsafe fn texto_de_c(p: *const c_char) -> Option<String> {
+    if p.is_null() {
+        return None;
+    }
+    // SAFETY: no es nulo, y quien llama garantiza el cero final.
+    let texto = unsafe { CStr::from_ptr(p) };
+    Some(texto.to_string_lossy().into_owned())
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::ffi::CString;
+
+    #[test]
+    fn nulo() {
+        // SAFETY: nulo está permitido.
+        assert_eq!(unsafe { texto_de_c(std::ptr::null()) }, None);
+    }
+
+    #[test]
+    fn el_resultado_es_una_copia() {
+        let c = CString::new("canción").unwrap();
+        // SAFETY: c está viva durante la llamada.
+        let s = unsafe { texto_de_c(c.as_ptr()) };
+        drop(c);
+        assert_eq!(s.as_deref(), Some("canción"));
+    }
+
+    #[test]
+    fn bytes_invalidos() {
+        // SAFETY: es un literal terminado en cero.
+        let s = unsafe { texto_de_c(c"a\xFFb".as_ptr()) };
+        assert_eq!(s.as_deref(), Some("a\u{FFFD}b"));
+    }
+}
+```
+? Revisa `p.is_null()` antes de todo lo demás.
+? `CStr::from_ptr(p)` busca el cero final. Va dentro de un `unsafe`, con su comentario.
+? `to_string_lossy()` presta si puede y copia si tuvo que corregir. `into_owned()` te da siempre un `String`.
+:::
+
+## layout | Cómo se ven los datos en memoria | 15
 Cada tipo tiene un **tamaño** y una **alineación**: la dirección donde empieza debe ser múltiplo de ella. Para cumplirla se insertan bytes de relleno.
 
 ```rust
@@ -543,4 +642,42 @@ fn main() {
 6 18
 ```
 > `x`, un byte de relleno, `y` (2), `z` y otro de relleno para que en un arreglo el siguiente `y` quede alineado a 2.
+:::
+
+::: reto Este struct viaja a un programa en C, así que lleva `#[repr(C)]` y mide 24 bytes. Calcula dónde está el relleno y reordena los campos para que mida 16. No quites campos ni el `repr`.
+```rust inicio
+#[repr(C)]
+pub struct Jugador {
+    pub activo: bool,
+    pub id: u64,
+    pub nivel: u8,
+    pub puntos: u32,
+}
+```
+```rust solucion
+#[repr(C)]
+pub struct Jugador {
+    pub id: u64,      // 0 a 7
+    pub puntos: u32,  // 8 a 11
+    pub nivel: u8,    // 12
+    pub activo: bool, // 13, y quedan 2 de relleno al final
+}
+```
+```rust pruebas
+#[test]
+fn mide_16() {
+    assert_eq!(size_of::<Jugador>(), 16);
+    let j = Jugador { activo: true, id: 1, nivel: 2, puntos: 3 };
+    assert_eq!((j.activo, j.id, j.nivel, j.puntos), (true, 1, 2, 3));
+}
+
+// Regalo: None se esconde en un valor imposible del bool.
+#[test]
+fn la_opcion_sale_gratis() {
+    assert_eq!(size_of::<Option<Jugador>>(), 16);
+}
+```
+? Un `u64` empieza en un múltiplo de 8. Si tiene un `bool` delante, hay 7 bytes perdidos.
+? Ordena de mayor a menor alineación: 8, 4, 1, 1.
+? El tamaño total también se redondea a la alineación mayor: 14 bytes de datos ocupan 16.
 :::

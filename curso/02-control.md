@@ -1,6 +1,6 @@
 # Decidir y repetir | 1 | Condiciones, funciones, ciclos y tus primeras listas.
 
-## condiciones | Tomar decisiones con if | 7
+## condiciones | Tomar decisiones con if | 13
 Un programa útil hace cosas distintas según la situación. `if` ejecuta un bloque solo si la condición es verdadera:
 
 ```rust
@@ -69,6 +69,47 @@ fn main() {
 }
 ```
 > Como `if` entrega un valor, no necesitas una variable mutable que rellenar después.
+:::
+
+::: reto El precio de entrada a un acuario. Menores de 5 años: 0. De 65 en adelante: 5000. Menores de 18 o estudiantes: 8000. Los demás: 15000. Si alguien cumple varias, gana la primera de esta lista.
+```rust inicio
+pub fn entrada(edad: u32, estudiante: bool) -> u32 {
+    todo!()
+}
+```
+```rust solucion
+pub fn entrada(edad: u32, estudiante: bool) -> u32 {
+    if edad < 5 {
+        0
+    } else if edad >= 65 {
+        5000
+    } else if edad < 18 || estudiante {
+        8000
+    } else {
+        15000
+    }
+}
+```
+```rust pruebas
+#[test]
+fn por_edad() {
+    assert_eq!(entrada(4, false), 0);
+    assert_eq!(entrada(5, false), 8000);
+    assert_eq!(entrada(17, false), 8000);
+    assert_eq!(entrada(18, false), 15000);
+    assert_eq!(entrada(65, false), 5000);
+}
+
+#[test]
+fn estudiantes() {
+    assert_eq!(entrada(30, true), 8000);
+    assert_eq!(entrada(3, true), 0);
+    assert_eq!(entrada(70, true), 5000);
+}
+```
+? Escribe las condiciones en el mismo orden del enunciado, con `if` y `else if`.
+? «Menores de 18 o estudiantes» usa `||`.
+? `estudiante` ya es un `bool`: basta con su nombre, sin `== true`.
 :::
 
 ## funciones | Funciones | 8
@@ -291,7 +332,7 @@ fn del_uno_al_quince() {
 ? El orden importa: revisa primero el caso «ambos».
 :::
 
-## tuplas-arreglos | Tuplas y arreglos | 7
+## tuplas-arreglos | Tuplas y arreglos | 13
 Una **tupla** agrupa valores de tipos distintos. Se lee por posición o desarmándola:
 
 ```rust
@@ -343,7 +384,7 @@ fn main() {
 
 En C eso leería memoria ajena sin avisar, que es el origen de muchísimos agujeros de seguridad. Rust revisa cada acceso.
 
-> ¿Una lista que crece? Eso es un `Vec`, y llega en el módulo 5. Primero viene la idea que hace especial a Rust.
+> ¿Una lista que crece? Eso es un `Vec`, y llega en el nivel 2, con las colecciones. Primero viene la idea que hace especial a Rust.
 
 ::: salida ¿Qué imprime?
 ```rust
@@ -373,4 +414,42 @@ fn main() {
 }
 ```
 > Partes del primer elemento y lo reemplazas cada vez que aparece uno más grande.
+:::
+
+::: reto Recibe las cinco notas de un estudiante y devuelve una tupla con la más baja y la más alta, en ese orden.
+```rust inicio
+pub fn extremos(notas: [i32; 5]) -> (i32, i32) {
+    todo!()
+}
+```
+```rust solucion
+pub fn extremos(notas: [i32; 5]) -> (i32, i32) {
+    let mut baja = notas[0];
+    let mut alta = notas[0];
+    for n in notas {
+        if n < baja {
+            baja = n;
+        }
+        if n > alta {
+            alta = n;
+        }
+    }
+    (baja, alta)
+}
+```
+```rust pruebas
+#[test]
+fn encuentra_ambos() {
+    assert_eq!(extremos([3, 9, 4, 1, 7]), (1, 9));
+}
+
+#[test]
+fn casos_raros() {
+    assert_eq!(extremos([5, 5, 5, 5, 5]), (5, 5));
+    assert_eq!(extremos([-8, -2, -5, -9, -3]), (-9, -2));
+}
+```
+? Empieza con las dos variables en `notas[0]`. Si empiezas en 0, fallan las notas negativas.
+? Recorre el arreglo una vez y revisa las dos condiciones en cada vuelta.
+? Una tupla se devuelve entre paréntesis: `(baja, alta)`.
 :::

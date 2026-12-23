@@ -1,6 +1,6 @@
 # Traits y genéricos | 2 | Escribe código que sirve para muchos tipos sin perder velocidad.
 
-## genericos | Genéricos | 7
+## genericos | Genéricos | 12
 ¿Una función `mayor` para `i32`, otra para `f64` y otra para `char`? No hace falta. Un **genérico** es un tipo que se decide después:
 
 ```rust
@@ -70,7 +70,46 @@ fn main() {
 > `impl<T>` declara el genérico y `Pila<T>` lo usa. Sin el primero, Rust buscaría un tipo que se llame `T`.
 :::
 
-## traits | Traits: capacidades compartidas | 9
+::: reto Escribe `posicion_mayor`, que da la posición del valor más alto en una lista de **cualquier** tipo que se pueda comparar. Si hay empate gana el primero, y si está vacía es `None`. Falta un límite en la firma.
+```rust inicio
+pub fn posicion_mayor<T>(v: &[T]) -> Option<usize> {
+    todo!()
+}
+```
+```rust solucion
+pub fn posicion_mayor<T: PartialOrd>(v: &[T]) -> Option<usize> {
+    if v.is_empty() {
+        return None;
+    }
+    let mut mejor = 0;
+    for i in 1..v.len() {
+        if v[i] > v[mejor] {
+            mejor = i;
+        }
+    }
+    Some(mejor)
+}
+```
+```rust pruebas
+#[test]
+fn sirve_para_varios_tipos() {
+    assert_eq!(posicion_mayor(&[3, 8, 1]), Some(1));
+    assert_eq!(posicion_mayor(&[1.5, 0.2]), Some(0));
+    assert_eq!(posicion_mayor(&[String::from("a"), String::from("z")]), Some(1));
+}
+
+#[test]
+fn bordes() {
+    assert_eq!(posicion_mayor(&[7, 7, 7]), Some(0));
+    assert_eq!(posicion_mayor::<i32>(&[]), None);
+}
+```
+? El límite que permite usar `>` es `PartialOrd`.
+? Guarda la **posición** del mejor, no el valor. Así no necesitas copiar nada y funciona con `String`.
+? Compara `v[i] > v[mejor]` y avanza con `for i in 1..v.len()`.
+:::
+
+## traits | Traits: capacidades compartidas | 16
 Un **trait** describe algo que un tipo *sabe hacer*. Se parece a una interfaz de otros lenguajes, con más poder.
 
 ```rust
@@ -186,6 +225,81 @@ fn main() {
 }
 ```
 > El límite `T: Area` es lo que te permite llamar `figura.area()` dentro de la función.
+:::
+
+::: reto Dos formas de viajar. `Taxi` cobra 4000 más 1200 por kilómetro. `Bus` cobra 3000 fijos, y su ida y vuelta cuesta 5000. Completa el trait con `ida_y_vuelta`, que por defecto es el doble de `costo`, e impleméntalo para ambos.
+```rust inicio nocompila
+pub trait Viaje {
+    fn costo(&self, km: u32) -> u32;
+    // fn ida_y_vuelta, con cuerpo por defecto
+}
+
+pub struct Taxi;
+pub struct Bus;
+
+// impl Viaje para Taxi y para Bus
+
+pub fn mas_barato(a: &impl Viaje, b: &impl Viaje, km: u32) -> u32 {
+    // la ida y vuelta que cueste menos
+    todo!()
+}
+```
+```rust solucion
+pub trait Viaje {
+    fn costo(&self, km: u32) -> u32;
+
+    fn ida_y_vuelta(&self, km: u32) -> u32 {
+        self.costo(km) * 2
+    }
+}
+
+pub struct Taxi;
+pub struct Bus;
+
+impl Viaje for Taxi {
+    fn costo(&self, km: u32) -> u32 {
+        4000 + 1200 * km
+    }
+}
+
+impl Viaje for Bus {
+    fn costo(&self, _km: u32) -> u32 {
+        3000
+    }
+
+    fn ida_y_vuelta(&self, _km: u32) -> u32 {
+        5000
+    }
+}
+
+pub fn mas_barato(a: &impl Viaje, b: &impl Viaje, km: u32) -> u32 {
+    a.ida_y_vuelta(km).min(b.ida_y_vuelta(km))
+}
+```
+```rust pruebas
+#[test]
+fn cada_uno_cobra_a_su_manera() {
+    assert_eq!(Taxi.costo(10), 16000);
+    assert_eq!(Taxi.ida_y_vuelta(10), 32000);
+    assert_eq!(Bus.costo(10), 3000);
+    assert_eq!(Bus.ida_y_vuelta(10), 5000);
+}
+
+#[test]
+fn compara() {
+    struct Bici;
+    impl Viaje for Bici {
+        fn costo(&self, _: u32) -> u32 {
+            0
+        }
+    }
+    assert_eq!(mas_barato(&Taxi, &Bus, 10), 5000);
+    assert_eq!(mas_barato(&Taxi, &Bici, 10), 0);
+}
+```
+? Un método con cuerpo dentro del trait es el comportamiento por defecto, y puede llamar a `self.costo(km)`.
+? `Taxi` solo escribe `costo`. `Bus` escribe los dos y reemplaza el de por defecto.
+? `a.min(b)` da el menor de dos números.
 :::
 
 ## traits-estandar | Los traits que verás a diario | 9
@@ -341,7 +455,7 @@ fn invalidos_sin_panic() {
 ? `"ñññ"` mide 6 bytes. Si cortas por la mitad de una letra hay panic: revisa `is_ascii()` antes.
 :::
 
-## lifetimes | Lifetimes sin miedo | 10
+## lifetimes | Lifetimes sin miedo | 18
 Toda referencia tiene un **lifetime**: el tramo del programa donde es válida. Casi siempre el compilador lo deduce. A veces hay más de una posibilidad y te pide ayuda:
 
 ```rust error=E0106
@@ -441,6 +555,71 @@ fn main() {
 }
 ```
 > Si `marca` llevara también `'a`, este `main` no compilaría. Etiqueta solo lo que de verdad está conectado.
+:::
+
+::: reto `Lector` entrega un texto palabra por palabra, sin copiar nada. Las pruebas guardan dos palabras a la vez, y con la firma actual eso no compila. Corrige la firma de `siguiente` y escribe el cuerpo.
+```rust inicio nocompila
+pub struct Lector<'a> {
+    resto: &'a str,
+}
+
+impl<'a> Lector<'a> {
+    pub fn nuevo(texto: &'a str) -> Self {
+        Lector { resto: texto }
+    }
+
+    pub fn siguiente(&mut self) -> Option<&str> {
+        todo!()
+    }
+}
+```
+```rust solucion
+pub struct Lector<'a> {
+    resto: &'a str,
+}
+
+impl<'a> Lector<'a> {
+    pub fn nuevo(texto: &'a str) -> Self {
+        Lector { resto: texto }
+    }
+
+    pub fn siguiente(&mut self) -> Option<&'a str> {
+        let texto = self.resto.trim_start();
+        if texto.is_empty() {
+            return None;
+        }
+        let fin = texto.find(' ').unwrap_or(texto.len());
+        self.resto = &texto[fin..];
+        Some(&texto[..fin])
+    }
+}
+```
+```rust pruebas
+#[test]
+fn dos_palabras_vivas_a_la_vez() {
+    let texto = String::from("  el mar  azul ");
+    let mut l = Lector::nuevo(&texto);
+    let a = l.siguiente();
+    let b = l.siguiente();
+    assert_eq!((a, b), (Some("el"), Some("mar")));
+    assert_eq!(l.siguiente(), Some("azul"));
+    assert_eq!(l.siguiente(), None);
+    assert_eq!(l.siguiente(), None);
+}
+
+#[test]
+fn las_palabras_viven_mas_que_el_lector() {
+    let texto = String::from("sol y mar");
+    let primera = {
+        let mut l = Lector::nuevo(&texto);
+        l.siguiente()
+    };
+    assert_eq!(primera, Some("sol"));
+}
+```
+? Sin etiqueta, el resultado queda atado a `&mut self`. Pero la palabra sale del texto original, no del lector.
+? La firma correcta termina en `Option<&'a str>`.
+? `trim_start()` quita los espacios del comienzo y `find(' ')` da un `Option` con la posición del siguiente.
 :::
 
 ## dyn | Objetos de trait: dyn | 9

@@ -1,6 +1,6 @@
 # Proyectos de verdad | 3 | Organiza, prueba, documenta y diseña código que otros puedan usar.
 
-## modulos | Módulos y visibilidad | 8
+## modulos | Módulos y visibilidad | 15
 Cuando `main.rs` crece, lo divides en **módulos**. Todo es privado salvo que digas `pub`:
 
 ```rust
@@ -96,6 +96,67 @@ fn main() {
 > Un módulo hijo puede usar lo privado de su padre. Al revés no.
 :::
 
+::: reto Crea el módulo `termostato` con un tipo `Termostato` cuyo campo sea **privado**. `nuevo()` empieza en 20 grados, `subir` y `bajar` cambian de a uno sin salirse de 10 a 30, y `grados` lo consulta.
+```rust inicio nocompila
+pub mod termostato {
+    // tu struct y su impl
+}
+```
+```rust solucion
+pub mod termostato {
+    pub struct Termostato {
+        grados: i32, // sin pub: solo este módulo lo cambia
+    }
+
+    impl Termostato {
+        pub fn nuevo() -> Self {
+            Termostato { grados: 20 }
+        }
+
+        pub fn subir(&mut self) {
+            self.grados = (self.grados + 1).min(30);
+        }
+
+        pub fn bajar(&mut self) {
+            self.grados = (self.grados - 1).max(10);
+        }
+
+        pub fn grados(&self) -> i32 {
+            self.grados
+        }
+    }
+}
+```
+```rust pruebas
+use termostato::Termostato;
+
+#[test]
+fn sube_y_baja() {
+    let mut t = Termostato::nuevo();
+    t.subir();
+    t.subir();
+    t.bajar();
+    assert_eq!(t.grados(), 21);
+}
+
+#[test]
+fn respeta_los_topes() {
+    let mut t = Termostato::nuevo();
+    for _ in 0..50 {
+        t.subir();
+    }
+    assert_eq!(t.grados(), 30);
+    for _ in 0..50 {
+        t.bajar();
+    }
+    assert_eq!(t.grados(), 10);
+}
+```
+? El struct y sus métodos llevan `pub`. El campo no.
+? Un método y un campo pueden llamarse igual: `self.grados` es el campo y `t.grados()` el método.
+? `(self.grados + 1).min(30)` sube sin pasar de 30.
+:::
+
 ## cargo-fondo | Cargo a fondo | 8
 `Cargo.toml` describe tu proyecto:
 
@@ -165,7 +226,7 @@ cargo add / cargo remove
 > Así, quien no necesita el servidor no paga el tiempo de compilar `tokio`.
 :::
 
-## pruebas | Pruebas y documentación | 9
+## pruebas | Pruebas y documentación | 19
 Las pruebas vienen incluidas. Se escriben junto al código y corren con `cargo test`:
 
 ```rust
@@ -259,6 +320,69 @@ mod pruebas {
 }
 ```
 > `super::*` trae todo lo del módulo de arriba, incluso lo privado. Por eso las pruebas unitarias pueden revisar detalles internos.
+:::
+
+::: reto `comprimir` pasa la prueba del ejemplo, pero tiene un error que solo aparece con ciertos textos. Escribe `descomprimir` y deja que la prueba de ida y vuelta lo encuentre. Corrígelo sin cambiar el `u8`.
+```rust inicio
+/// "aaab" se guarda como [('a', 3), ('b', 1)]
+pub fn comprimir(texto: &str) -> Vec<(char, u8)> {
+    let mut grupos: Vec<(char, u8)> = vec![];
+    for c in texto.chars() {
+        match grupos.last_mut() {
+            Some((otra, n)) if *otra == c => *n += 1,
+            _ => grupos.push((c, 1)),
+        }
+    }
+    grupos
+}
+
+pub fn descomprimir(grupos: &[(char, u8)]) -> String {
+    todo!()
+}
+```
+```rust solucion
+/// "aaab" se guarda como [('a', 3), ('b', 1)]
+pub fn comprimir(texto: &str) -> Vec<(char, u8)> {
+    let mut grupos: Vec<(char, u8)> = vec![];
+    for c in texto.chars() {
+        match grupos.last_mut() {
+            // Un grupo lleno no puede crecer más: sigue uno nuevo.
+            Some((otra, n)) if *otra == c && *n < u8::MAX => *n += 1,
+            _ => grupos.push((c, 1)),
+        }
+    }
+    grupos
+}
+
+pub fn descomprimir(grupos: &[(char, u8)]) -> String {
+    grupos.iter().flat_map(|&(c, n)| std::iter::repeat_n(c, n.into())).collect()
+}
+```
+```rust pruebas
+#[test]
+fn ejemplo() {
+    assert_eq!(comprimir("aaab"), [('a', 3), ('b', 1)]);
+    assert_eq!(descomprimir(&[('a', 3), ('b', 1)]), "aaab");
+}
+
+// Una prueba de propiedades hecha a mano: 200 textos inventados.
+#[test]
+fn ida_y_vuelta() {
+    let mut azar: u64 = 1;
+    for _ in 0..200 {
+        let mut texto = String::new();
+        for _ in 0..4 {
+            azar = azar * 75 % 65537;
+            let letra = ['a', 'b', 'ñ'][azar as usize % 3];
+            texto.extend(std::iter::repeat_n(letra, azar as usize % 300));
+        }
+        assert_eq!(descomprimir(&comprimir(&texto)), texto);
+    }
+}
+```
+? Escribe primero `descomprimir`: por cada grupo, repite la letra `n` veces.
+? Lee el panic de la prueba: `attempt to add with overflow`. ¿Cuánto es lo máximo que guarda un `u8`?
+? Cuando un grupo llega a 255, la siguiente letra igual debe empezar otro grupo.
 :::
 
 ## disenar-api | Diseñar con tipos | 10

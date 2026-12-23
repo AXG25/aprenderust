@@ -190,7 +190,7 @@ fn no() {
 ? Luego compara el vector con su versión al revés.
 :::
 
-## hashmap | HashMap: buscar por clave | 8
+## hashmap | HashMap: buscar por clave | 14
 Un `HashMap<K, V>` asocia claves con valores y encuentra cualquiera casi al instante, sin importar el tamaño:
 
 ```rust
@@ -263,7 +263,69 @@ fn main() {
 > `BTreeMap` mantiene las claves ordenadas y además permite pedir rangos: `mapa.range("a".."c")`.
 :::
 
-## result | Result y el operador ? | 10
+::: reto Vende `n` unidades de un producto. Si no existe o no alcanza, devuelve `false` sin cambiar nada. Si alcanza, réstalas y, cuando queden 0, quita el producto del inventario.
+```rust inicio
+use std::collections::HashMap;
+
+pub fn vender(inventario: &mut HashMap<String, u32>, producto: &str, n: u32) -> bool {
+    todo!()
+}
+```
+```rust solucion
+use std::collections::HashMap;
+
+pub fn vender(inventario: &mut HashMap<String, u32>, producto: &str, n: u32) -> bool {
+    let Some(quedan) = inventario.get_mut(producto) else {
+        return false;
+    };
+    if *quedan < n {
+        return false;
+    }
+    *quedan -= n;
+    if *quedan == 0 {
+        inventario.remove(producto);
+    }
+    true
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn inventario() -> HashMap<String, u32> {
+        HashMap::from([("pan".to_string(), 3), ("café".to_string(), 1)])
+    }
+
+    #[test]
+    fn vende() {
+        let mut i = inventario();
+        assert!(vender(&mut i, "pan", 2));
+        assert_eq!(i.get("pan"), Some(&1));
+    }
+
+    #[test]
+    fn no_alcanza_o_no_existe() {
+        let mut i = inventario();
+        assert!(!vender(&mut i, "pan", 4));
+        assert!(!vender(&mut i, "queso", 1));
+        assert_eq!(i, inventario());
+    }
+
+    #[test]
+    fn lo_agotado_desaparece() {
+        let mut i = inventario();
+        assert!(vender(&mut i, "café", 1));
+        assert!(!i.contains_key("café"));
+    }
+}
+```
+? `get_mut` devuelve un `Option<&mut u32>`: el valor, prestado para cambiarlo.
+? Con `let Some(quedan) = ... else { return false; };` sales temprano si no existe.
+? Revisa que alcance antes de restar y quita el producto al final, con `remove`.
+:::
+
+## result | Result y el operador ? | 16
 Hay dos clases de problemas. Los **errores esperables** (el archivo no existe, el usuario escribió letras en vez de números) se devuelven como un valor:
 
 ```rust fragmento
@@ -369,6 +431,41 @@ fn main() {
 false [1, 3]
 ```
 > `collect` hacia un `Result` se detiene en el primer error. `filter_map` con `ok()` descarta los que fallan.
+:::
+
+::: reto Escribe `sumar_linea`: suma números separados por comas, aunque tengan espacios alrededor. Si alguno no sirve, el error dice cuál: `"«x» no es un número"`.
+```rust inicio
+pub fn sumar_linea(linea: &str) -> Result<i32, String> {
+    todo!()
+}
+```
+```rust solucion
+pub fn sumar_linea(linea: &str) -> Result<i32, String> {
+    let mut total = 0;
+    for parte in linea.split(',') {
+        let parte = parte.trim();
+        let n: i32 = parte.parse().map_err(|_| format!("«{parte}» no es un número"))?;
+        total += n;
+    }
+    Ok(total)
+}
+```
+```rust pruebas
+#[test]
+fn suma() {
+    assert_eq!(sumar_linea("1, 2,3"), Ok(6));
+    assert_eq!(sumar_linea(" -4 "), Ok(-4));
+}
+
+#[test]
+fn dice_cual_fallo() {
+    assert_eq!(sumar_linea("1, dos, 3"), Err("«dos» no es un número".to_string()));
+    assert_eq!(sumar_linea("1,,3"), Err("«» no es un número".to_string()));
+}
+```
+? Separa con `split(',')` y limpia cada parte con `trim()`.
+? `parse()` devuelve su propio error. `map_err(|_| format!(...))` lo cambia por tu texto.
+? Después de `map_err` pon `?`, y al final devuelve `Ok(total)`.
 :::
 
 ## errores-propios | Tus propios errores | 9

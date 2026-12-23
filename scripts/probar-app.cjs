@@ -1,7 +1,8 @@
 // Prueba la app como en un celular: la abre con internet, la cierra del todo y la reabre sin red.
 //   node scripts/probar-app.cjs            prueba dist/app en este computador
 //   node scripts/probar-app.cjs https://…  prueba la que está publicada
-const { chromium, devices } = require("playwright"), assert = require("node:assert/strict"), { spawn } = require("node:child_process"), { mkdtempSync, rmSync } = require("node:fs"), { tmpdir } = require("node:os");
+const { chromium, devices } = require("playwright"), assert = require("node:assert/strict"), { spawn } = require("node:child_process"), { mkdtempSync, readdirSync, readFileSync, rmSync } = require("node:fs"), { tmpdir } = require("node:os");
+const CURSO = __dirname + "/../curso/", LECCIONES = readdirSync(CURSO).flatMap(f => readFileSync(CURSO + f, "utf8").match(/^## .+ \| \d+$/gm)).length;
 (async () => {
   const url = process.argv[2] ?? "http://127.0.0.1:8793/", local = !process.argv[2], perfil = mkdtempSync(tmpdir() + "/rust-app-");
   const servidor = local && spawn("python3", ["-m", "http.server", "8793", "-d", __dirname + "/../dist/app"], { stdio: "ignore" });
@@ -22,7 +23,7 @@ const { chromium, devices } = require("playwright"), assert = require("node:asse
     assert.deepEqual((await cdp.send("Page.getAppManifest")).errors, []);
     const pegas = (await cdp.send("Page.getInstallabilityErrors")).installabilityErrors.map(e => e.errorId).filter(e => e !== "in-incognito");
     assert.deepEqual(pegas, []);
-    await p.goto(url + "#condiciones"); await p.locator(".ej textarea").fill("a medias"); // respuesta sin terminar
+    await p.goto(url + "#condiciones"); await p.locator(".ej textarea:not(.cod)").fill("a medias"); // respuesta sin terminar
     await p.goto(url + "#ciclos"); await p.locator("textarea.cod").fill("// mi código"); await p.waitForTimeout(3000); // Chromium tarda un momento en pasar a disco lo que guarda el service worker
     assert(!await p.locator(".teclado").isVisible()); assert.match(await p.locator(".ej:has(.cod)").innerText(), /Sin internet no se puede ejecutar/);
     await ctx.close();
@@ -32,15 +33,15 @@ const { chromium, devices } = require("playwright"), assert = require("node:asse
     await p.goto(url); await p.waitForSelector(".modulos a");
     assert.equal(await p.evaluate(() => fetch("no-existe?" + Math.random()).then(() => "con red", () => "sin red")), "sin red");
     assert.equal(await fondo(p), OSCURO); assert.equal(await p.getAttribute("#tema", "aria-pressed"), "true"); await p.click("#tema"); assert.equal(await fondo(p), CLARO);
-    const ids = await p.$$eval(".modulos a", a => a.map(x => x.getAttribute("href").slice(1))); assert.equal(ids.length, 73);
+    const ids = await p.$$eval(".modulos a", a => a.map(x => x.getAttribute("href").slice(1))); assert.equal(ids.length, LECCIONES);
     for (const id of ids) {
       await p.evaluate(h => { location.hash = h; }, id);
       await p.waitForFunction(h => document.querySelector("#vista .pie") && document.querySelector(`#vista [id^="${h}-"]`), id);
       assert(!await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), "se sale de la pantalla: " + id);
     }
     await p.goto(url + "#ciclos"); assert.equal(await p.locator("textarea.cod").inputValue(), "// mi código");
-    await p.goto(url + "#condiciones"); assert.equal(await p.locator(".ej textarea").inputValue(), "a medias");
-    await p.locator(".ej textarea").fill("ambos"); await p.locator(".ej:has(textarea) .fuerte").click(); assert.match(await p.locator(".ej:has(textarea) .res").innerText(), /Correcto/);
+    await p.goto(url + "#condiciones"); assert.equal(await p.locator(".ej textarea:not(.cod)").inputValue(), "a medias");
+    await p.locator(".ej textarea:not(.cod)").fill("ambos"); await p.locator(".ej:has(textarea:not(.cod)) .fuerte").click(); assert.match(await p.locator(".ej:has(textarea:not(.cod)) .res").innerText(), /Correcto/);
     // La duda sale con la lección, el reto y el código propio, lista para pegar en cualquier IA.
     await ctx.grantPermissions(["clipboard-read", "clipboard-write"]); await p.goto(url + "#ciclos");
     await p.locator(".tutor textarea").fill("¿Por qué <b>loop</b>?"); await p.locator(".tutor .fuerte").click(); await p.waitForSelector(".llevar a");
@@ -50,6 +51,6 @@ const { chromium, devices } = require("playwright"), assert = require("node:asse
     assert(!await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)); await p.locator(".tutor").screenshot({ path: __dirname + "/../dist/tutor.png" });
     await p.goto(url); await p.waitForSelector(".modulos a"); await p.screenshot({ path: __dirname + "/../dist/celular" + (local ? "" : "-vivo") + ".png" });
     assert.deepEqual(errores, []);
-    console.log("Instalable. Cerrada y reabierta sin red: 73 lecciones, código y respuestas conservados, 0 errores.");
+    console.log(`Instalable. Cerrada y reabierta sin red: ${LECCIONES} lecciones, código y respuestas conservados, 0 errores.`);
   } finally { await ctx?.close(); servidor && servidor.kill(); rmSync(perfil, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

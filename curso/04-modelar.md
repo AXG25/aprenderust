@@ -1,6 +1,6 @@
 # Modelar datos | 2 | Crea tus propios tipos y deja que el compilador revise todos los casos.
 
-## structs | Structs: agrupar datos con nombre | 8
+## structs | Structs: agrupar datos con nombre | 14
 Un **struct** junta datos relacionados y le pone nombre a cada uno:
 
 ```rust
@@ -59,6 +59,57 @@ fn main() {
 - [x] Su `titulo` se movió a `b`, así que `a` ya no se puede usar entera
 - [ ] Se clona automáticamente
 > `titulo` es un `String` y se mueve. Los campos `Copy`, como `paginas`, se copian y aún puedes leer `a.paginas`.
+:::
+
+::: reto Agrega a `Caja` los campos `ancho`, `alto` y `fondo`, los tres `u32`. Después completa `volumen` y `acostar`, que devuelve una caja nueva con el ancho y el alto intercambiados.
+```rust inicio nocompila
+#[derive(Debug, Clone, PartialEq)] // PartialEq permite comparar con ==
+pub struct Caja {
+    // tus campos
+}
+
+pub fn volumen(c: &Caja) -> u32 {
+    todo!()
+}
+
+pub fn acostar(c: &Caja) -> Caja {
+    todo!()
+}
+```
+```rust solucion
+#[derive(Debug, Clone, PartialEq)] // PartialEq permite comparar con ==
+pub struct Caja {
+    ancho: u32,
+    alto: u32,
+    fondo: u32,
+}
+
+pub fn volumen(c: &Caja) -> u32 {
+    c.ancho * c.alto * c.fondo
+}
+
+pub fn acostar(c: &Caja) -> Caja {
+    Caja { ancho: c.alto, alto: c.ancho, fondo: c.fondo }
+}
+```
+```rust pruebas
+#[test]
+fn mide() {
+    assert_eq!(volumen(&Caja { ancho: 2, alto: 3, fondo: 4 }), 24);
+}
+
+#[test]
+fn acostarla_no_cambia_la_original() {
+    let c = Caja { ancho: 2, alto: 5, fondo: 1 };
+    let a = acostar(&c);
+    assert_eq!(a, Caja { ancho: 5, alto: 2, fondo: 1 });
+    assert_eq!(volumen(&a), volumen(&c));
+    assert_eq!(acostar(&a), c);
+}
+```
+? Cada campo va como `nombre: tipo,` dentro de las llaves del struct.
+? A través de la referencia lees los campos con un punto: `c.ancho`.
+? `acostar` crea una `Caja { ... }` nueva, con `ancho: c.alto`.
 :::
 
 ## metodos | Métodos con impl | 8
@@ -193,7 +244,7 @@ fn no_pasa_del_maximo() {
 ? Ojo con restar cuando `libres` es 0: un `u32` no puede ser negativo y el programa entraría en panic.
 :::
 
-## enums | Enums y match | 10
+## enums | Enums y match | 17
 Un **enum** es un tipo que puede ser una de varias alternativas. Lo potente es que cada alternativa puede llevar sus propios datos:
 
 ```rust
@@ -306,7 +357,65 @@ fn main() {
 > Con `..` ignoras los campos que no necesitas. Así también evitas la advertencia por `y` sin usar.
 :::
 
-## option | Option: cuando puede no haber nada | 9
+::: reto Aplica los movimientos a un saldo, en orden. Un depósito suma y un retiro resta. Una transferencia resta el monto más 500 de comisión, salvo que `a` sea `"ahorros"`: esas no cobran comisión.
+```rust inicio
+pub enum Movimiento {
+    Deposito(i64),
+    Retiro(i64),
+    Transferencia { a: String, monto: i64 },
+}
+
+pub fn saldo_final(inicial: i64, movimientos: &[Movimiento]) -> i64 {
+    todo!()
+}
+```
+```rust solucion
+pub enum Movimiento {
+    Deposito(i64),
+    Retiro(i64),
+    Transferencia { a: String, monto: i64 },
+}
+
+pub fn saldo_final(inicial: i64, movimientos: &[Movimiento]) -> i64 {
+    let mut saldo = inicial;
+    for m in movimientos {
+        match m {
+            Movimiento::Deposito(n) => saldo += n,
+            Movimiento::Retiro(n) => saldo -= n,
+            Movimiento::Transferencia { a, monto } if a == "ahorros" => saldo -= monto,
+            Movimiento::Transferencia { monto, .. } => saldo -= monto + 500,
+        }
+    }
+    saldo
+}
+```
+```rust pruebas
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use Movimiento::*;
+
+    #[test]
+    fn suma_y_resta() {
+        assert_eq!(saldo_final(1000, &[Deposito(500), Retiro(200)]), 1300);
+        assert_eq!(saldo_final(1000, &[]), 1000);
+    }
+
+    #[test]
+    fn comision() {
+        let a_ana = Transferencia { a: "Ana".to_string(), monto: 1000 };
+        let a_ahorros = Transferencia { a: "ahorros".to_string(), monto: 1000 };
+        assert_eq!(saldo_final(5000, &[a_ana]), 3500);
+        assert_eq!(saldo_final(5000, &[a_ahorros]), 4000);
+    }
+}
+```
+? Un `match` dentro de un `for`, con un brazo por variante.
+? Un brazo puede llevar una condición: `Transferencia { a, monto } if a == "ahorros" => ...`.
+? Con `Transferencia { monto, .. }` tomas solo el campo que te interesa.
+:::
+
+## option | Option: cuando puede no haber nada | 15
 Muchos lenguajes usan `null` para «no hay valor», y olvidarse de revisarlo rompe programas a diario. Rust no tiene `null`. Tiene un enum:
 
 ```rust fragmento
@@ -426,6 +535,47 @@ fn main() {
 }
 ```
 > El bloque del `else` tiene que salir: con `return`, `break`, `continue` o un `panic!`.
+:::
+
+::: reto Escribe `segundo_mayor`: el segundo valor más alto **distinto**. En `[9, 9, 4]` es 4. Si no existe, `None`.
+```rust inicio
+pub fn segundo_mayor(v: &[i32]) -> Option<i32> {
+    todo!()
+}
+```
+```rust solucion
+pub fn segundo_mayor(v: &[i32]) -> Option<i32> {
+    let mut primero: Option<i32> = None;
+    let mut segundo: Option<i32> = None;
+    for &n in v {
+        if primero.is_none_or(|p| n > p) {
+            segundo = primero;
+            primero = Some(n);
+        } else if Some(n) != primero && segundo.is_none_or(|s| n > s) {
+            segundo = Some(n);
+        }
+    }
+    segundo
+}
+```
+```rust pruebas
+#[test]
+fn hay_segundo() {
+    assert_eq!(segundo_mayor(&[3, 9, 7]), Some(7));
+    assert_eq!(segundo_mayor(&[9, 9, 4]), Some(4));
+    assert_eq!(segundo_mayor(&[-5, -1, -3]), Some(-3));
+    assert_eq!(segundo_mayor(&[1, 2]), Some(1));
+}
+
+#[test]
+fn no_hay() {
+    assert_eq!(segundo_mayor(&[]), None);
+    assert_eq!(segundo_mayor(&[5, 5, 5]), None);
+}
+```
+? Lleva dos variables `Option<i32>`, el primero y el segundo, y empieza ambas en `None`.
+? Cuando aparece uno más alto que el primero, el primero de antes pasa a ser el segundo.
+? `opcion.is_none_or(|x| n > x)` da `true` si está vacía o si `n` supera lo que hay adentro. Un `match` también sirve.
 :::
 
 ## patrones | Patrones a fondo | 7

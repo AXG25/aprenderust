@@ -35,7 +35,7 @@ function prueba(donde, src, { error, panic, nocorre, crate, salida, tests } = {}
     if (avisos) console.log(`  aviso ${donde}: ${avisos.join("; ")}`);
     if (nocorre || (!tests && !/fn main\(/.test(src))) return;
     const r = await run(bin, []);
-    if (panic) return r.code !== 101 && mal("debía entrar en panic");
+    if (panic) return r.code !== 101 && mal("debía fallar al correr");
     if (r.code) return mal(`falló al correr (${r.code}):\n${r.out}${r.err}`);
     if (salida !== undefined && !salidaBien(r.out, salida)) mal(`salida real:\n${r.out}`);
     if (salida === undefined && !tests && r.out.trim() && !donde.includes("huecos")) console.log(`  sin salida declarada ${donde}: ${JSON.stringify(r.out.slice(0, 90))}`);
@@ -70,7 +70,7 @@ for (const f of readdirSync(new URL("../curso/", import.meta.url)).sort()) {
         const de = k => { const x = cod.find(c => c.attrs.includes(k)); assert(x, `${l.id}${q} sin ${k}`); return x.src; };
         assert(b.pistas.length, l.id + q);
         prueba(l.id + q, de("solucion") + "\n\n" + de("pruebas"), { tests: true });
-        prueba(l.id + q + " (inicio)", de("inicio") + "\n\n" + de("pruebas"), { tests: true, nocorre: true, error: cod.find(c => c.attrs.includes("inicio")).attrs.includes("nocompila") });
+        prueba(l.id + q + " (inicio)", de("inicio") + "\n\n" + de("pruebas"), { tests: true, panic: true, error: cod.find(c => c.attrs.includes("inicio")).attrs.includes("nocompila") });
       } else assert.fail(`tipo ${b.tipo}`);
     });
   }

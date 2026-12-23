@@ -1,7 +1,7 @@
 import { leerModulo, HUECO, huecoBien, salidaBien, agendar } from "./parser.js";
 
-const ARCHIVOS = ["01-primeros-pasos", "02-control", "03-ownership", "04-modelar", "05-colecciones-errores",
-  "06-traits", "07-funcional", "08-proyectos", "09-punteros", "10-concurrencia", "11-async", "12-unsafe",
+const ARCHIVOS = ["01-primeros-pasos", "02-control", "03-ownership", "03b-tesoro", "04-modelar", "05-colecciones-errores",
+  "06-traits", "07-funcional", "07b-cuentas", "08-proyectos", "09-punteros", "10-concurrencia", "10b-buscador", "11-async", "12-unsafe",
   "13-macros", "14-tipos", "15-rendimiento", "16-proyectos-finales"];
 const LOCAL = self.CURSO; // versión descargada (empacar.mjs): trae los textos dentro del HTML
 const NIVELES = [
@@ -9,7 +9,7 @@ const NIVELES = [
     `<svg viewBox="0 0 230 150" aria-hidden="true"><g stroke="#111" stroke-width="5" stroke-linejoin="round"><path fill="#ff6b3d" d="M62 122 78 44h74l16 78Z"/><path fill="#fff" d="M73 68h84l5 24H68Z"/><path fill="none" stroke-width="7" d="M80 44c4-34 66-34 70 0"/><path fill="#6ea4ff" d="M186 124V72h-10V44c0-16 30-16 30 0v28h-10v52Z"/><path fill="#ff9fc8" d="M34 30l7 15 16 2-12 11 3 17-14-8-14 8 3-17L11 47l16-2Z"/></g><path stroke="#111" stroke-width="5" stroke-linecap="round" d="M20 124h192"/></svg>`],
   ["El arrecife", "Nivel 2: construir. Modelas datos, manejas errores y escribes código que se reutiliza.",
     `<svg viewBox="0 0 230 140" aria-hidden="true"><g fill="none" stroke-linecap="round"><g stroke="#111" stroke-width="23"><path d="M60 128V78M60 100C40 96 32 82 34 60M60 88C80 82 88 66 84 44"/><path d="M160 128V70M160 104c-16-4-24-16-22-34M160 92c18-4 26-18 24-40"/></g><path stroke="#ff6b3d" stroke-width="13" d="M60 128V78M60 100C40 96 32 82 34 60M60 88C80 82 88 66 84 44"/><path stroke="#ff9fc8" stroke-width="13" d="M160 128V70M160 104c-16-4-24-16-22-34M160 92c18-4 26-18 24-40"/></g><path fill="#ffcf33" stroke="#111" stroke-width="5" stroke-linejoin="round" d="M106 22c16-18 42-18 56 2-14 20-40 20-56 2L88 12v28Z"/><circle cx="146" cy="20" r="4" fill="#111"/></svg>`],
-  ["Mar abierto", "Nivel 3: oficio. Proyectos reales, memoria compartida y varios hilos a la vez.",
+  ["Mar abierto", "Nivel 3: oficio. Código organizado y probado, memoria compartida y varios hilos a la vez.",
     `<svg viewBox="-4 -8 238 126" aria-hidden="true"><g stroke="#111" stroke-width="5" stroke-linejoin="round"><path fill="#fff" d="M8 72C14 34 60 18 104 26c38 6 60 26 84 22 10-2 14-14 10-30 12 4 18 12 18 20 6-6 10-8 14-8 0 20-14 36-32 44-22 28-70 40-116 34C36 104 6 96 8 72Z"/><path fill="#ff9fc8" d="M9 76c20 14 60 20 98 12-10 12-20 20-26 20C36 104 10 98 9 76Z"/></g><circle cx="46" cy="58" r="6" fill="#111"/><path fill="none" stroke="#111" stroke-width="6" stroke-linecap="round" d="M70 14c0-10-6-14-14-14M74 14c0-10 6-14 14-14"/></svg>`],
   ["El abyssmo", "Nivel 4: avanzado. Lo que pasa por dentro, y cómo construirlo tú.",
     `<svg viewBox="0 0 234 140" aria-hidden="true"><path fill="none" stroke="#f6f2ff" stroke-width="6" d="M118 52C108 12 60 8 40 40"/><g stroke="#f6f2ff" stroke-width="5" stroke-linejoin="round"><path fill="#ffcf33" stroke="#111" d="m40 14 7 15 16-6-6 16 15 7-15 7 6 16-16-6-7 15-7-15-16 6 6-16-15-7 15-7-6-16 16 6Z"/><path fill="#ff5fa2" d="M64 92c4-34 40-50 78-42 24 6 38 20 48 32l36-24c-6 24-6 42 0 62l-36-20c-14 20-40 34-72 32-30-2-50-14-54-40Z"/></g><path fill="#1d1147" d="M66 92c20-4 40 0 56 12-14 10-32 14-46 10-6-6-10-14-10-22Z"/><path fill="#fff" d="m72 92 5 12 5-12 5 13 5-12 5 13 5-10ZM78 114l4-10 5 11 5-10 5 9Z"/><circle cx="126" cy="76" r="11" fill="#fff" stroke="#111" stroke-width="4"/><circle cx="123" cy="77" r="4.5" fill="#111"/></svg>`],
